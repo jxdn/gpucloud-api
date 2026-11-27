@@ -119,8 +119,10 @@ type Event struct {
 	ID         int64     `json:"id"`
 	ClusterID  string    `json:"clusterId,omitempty"`
 	EndpointID string    `json:"endpointId,omitempty"`
-	Type       string    `json:"type"` // see spec 09 §6.4
+	Type       string    `json:"type"` // see spec 09 §6.4 and doc 10 §14
 	Message    string    `json:"message"`
+	Actor      string    `json:"actor,omitempty"` // "local:admin", "agent:c-...", "system" (doc 10 §14)
+	IP         string    `json:"ip,omitempty"`    // client IP of the request that caused the event
 	CreatedAt  time.Time `json:"createdAt"`
 }
 
@@ -154,6 +156,148 @@ type EndpointStatus struct {
 	Message       string        `json:"message,omitempty"`
 }
 
+// ---------- System ----------
+
+// SystemCA is the body of GET /api/v1/system/ca (doc 11 §2.5): the CA bundle
+// agents and clients need to trust the gateway, and its fingerprint.
+type SystemCA struct {
+	PEM    string `json:"pem"`
+	SHA256 string `json:"sha256"` // lowercase hex SHA-256 of the exact bytes GET /ca.pem serves
+}
+
+// ---------- Auth (doc 10 §11) ----------
+
+// Role is a user's global hub role (doc 10 §2).
+type Role string
+
+// Roles, from most to least privileged.
+const (
+	RoleAdmin    Role = "admin"
+	RoleOperator Role = "operator"
+	RoleViewer   Role = "viewer"
+)
+
+// Roles lists every role, from most to least privileged.
+var Roles = []Role{RoleAdmin, RoleOperator, RoleViewer}
+
+// Valid reports whether r is one of the three roles.
+func (r Role) Valid() bool {
+	switch r {
+	case RoleAdmin, RoleOperator, RoleViewer:
+		return true
+	}
+	return false
+}
+
+// ProviderLocal is the ID and type of the built-in local provider (doc 10 §4).
+// It always exists (break-glass admin, doc 10 A8).
+const ProviderLocal = "local"
+
+// User is a hub user, local or from a directory.
+type User struct {
+	ID                 string     `json:"id"` // "u-" + 10 base32 chars
+	ProviderID         string     `json:"providerId"`
+	Username           string     `json:"username"` // normalised lowercase
+	Email              string     `json:"email,omitempty"`
+	DisplayName        string     `json:"displayName,omitempty"`
+	Role               Role       `json:"role"`
+	MustChangePassword bool       `json:"mustChangePassword"`
+	Disabled           bool       `json:"disabled"`
+	LastLoginAt        *time.Time `json:"lastLoginAt,omitempty"`
+	CreatedAt          time.Time  `json:"createdAt"`
+}
+
+// ProviderInfo describes a configured identity provider, for the login page
+// (GET /api/v1/auth/providers).
+type ProviderInfo struct {
+	ID          string `json:"id"`
+	Type        string `json:"type"` // "local" | "ldap"
+	DisplayName string `json:"displayName"`
+}
+
+// LoginRequest is the body of POST /api/v1/auth/login. It has no Validate:
+// every credential problem, including an empty password, is answered with
+// 401 CodeInvalidCredentials (doc 10 §3.2).
+type LoginRequest struct {
+	Provider string `json:"provider"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// LoginResponse is the body of a successful POST /api/v1/auth/login. The
+// session itself travels in the hub_session cookie.
+type LoginResponse struct {
+	User User `json:"user"`
+}
+
+// DefaultPasswordTokenExpiresIn is the ExpiresIn used by POST /api/v1/auth/token
+// when the request leaves it empty.
+const DefaultPasswordTokenExpiresIn = 720 * time.Hour
+
+// CreateTokenWithPasswordRequest is the body of POST /api/v1/auth/token, used
+// by hubctl login: it checks the credentials and returns a new API token.
+type CreateTokenWithPasswordRequest struct {
+	LoginRequest
+	TokenName string `json:"tokenName"`
+	ExpiresIn string `json:"expiresIn,omitempty"` // Go duration, default "720h"; "0" = no expiry (if the hub allows it); max 8760h
+}
+
+// ChangePasswordRequest is the body of POST /api/v1/auth/password (local users).
+// The password policy is checked by the hub.
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"currentPassword"`
+	NewPassword     string `json:"newPassword"`
+}
+
+// APIToken is a personal API token, without its secret.
+type APIToken struct {
+	ID         string     `json:"id"` // "t-" + 10 base32 chars
+	Name       string     `json:"name"`
+	Prefix     string     `json:"prefix"` // first 12 characters after "hub_pat_", for display
+	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	UserID     string     `json:"userId,omitempty"` // admin listing only
+}
+
+// CreateTokenRequest is the body of POST /api/v1/tokens.
+type CreateTokenRequest struct {
+	Name      string `json:"name"`
+	ExpiresIn string `json:"expiresIn,omitempty"` // Go duration; empty = the hub's default (HUB_TOKEN_DEFAULT_TTL); "0" = no expiry (if allowed); max 8760h
+}
+
+// CreateTokenResponse is returned once, when a token is created.
+type CreateTokenResponse struct {
+	Token  APIToken `json:"token"`
+	Secret string   `json:"secret"` // "hub_pat_..."; shown once
+}
+
+// CreateUserRequest is the body of POST /api/v1/users. It creates a local user.
+type CreateUserRequest struct {
+	Username          string `json:"username"`
+	DisplayName       string `json:"displayName,omitempty"`
+	Email             string `json:"email,omitempty"`
+	Role              Role   `json:"role"`
+	TemporaryPassword string `json:"temporaryPassword,omitempty"` // empty = generate
+}
+
+// CreateUserResponse is returned once, when a local user is created.
+type CreateUserResponse struct {
+	User              User   `json:"user"`
+	TemporaryPassword string `json:"temporaryPassword"` // shown once; the user must change it at first login
+}
+
+// UpdateUserRequest is the body of PATCH /api/v1/users/{id}. Nil fields are left unchanged.
+type UpdateUserRequest struct {
+	Role     *Role `json:"role,omitempty"` // rejected for non-local users
+	Disabled *bool `json:"disabled,omitempty"`
+}
+
+// ResetPasswordResponse is the body of POST /api/v1/users/{id}/reset-password.
+type ResetPasswordResponse struct {
+	TemporaryPassword string `json:"temporaryPassword"` // shown once
+}
+
 // ---------- Errors ----------
 
 // APIError is the JSON body of every error response.
@@ -168,4 +312,16 @@ const (
 	CodeNotFound            = "not_found"
 	CodeConflict            = "conflict"
 	CodeClusterNotConnected = "cluster_not_connected"
+
+	// Auth (doc 10).
+	CodeUnauthenticated        = "unauthenticated"          // 401: no valid session or token (§8)
+	CodeInvalidCredentials     = "invalid_credentials"      // 401: any login failure (§3.2)
+	CodeForbidden              = "forbidden"                // 403: role too low, or wrong install token
+	CodeNoAccess               = "no_access"                // 403: authenticated, but no hub role (§3.2)
+	CodeAccountDisabled        = "account_disabled"         // 403 (§3.2)
+	CodePasswordChangeRequired = "password_change_required" // 403 (§4.3)
+	CodeCSRF                   = "csrf"                     // 403: Origin check failed (§6)
+	CodeLastAdmin              = "last_admin"               // 409: would leave no enabled local admin (§4.4)
+	CodeRateLimited            = "rate_limited"             // 429, with Retry-After (§8)
+	CodeProviderUnavailable    = "provider_unavailable"     // 503 (§3.2)
 )

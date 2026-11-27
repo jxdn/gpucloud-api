@@ -243,3 +243,189 @@ func assertFieldErrors(t *testing.T, err error, fields ...string) {
 		t.Fatalf("field errors = %v, want %v (message: %s)", got, fields, err)
 	}
 }
+
+// ---------- Auth ----------
+
+func rolep(r Role) *Role { return &r }
+func boolp(b bool) *bool { return &b }
+
+func TestRoleValid(t *testing.T) {
+	for _, r := range Roles {
+		if !r.Valid() {
+			t.Errorf("%q should be valid", r)
+		}
+	}
+	for _, r := range []Role{"", "Admin", "root", "admins", " viewer"} {
+		if r.Valid() {
+			t.Errorf("%q should be invalid", r)
+		}
+	}
+}
+
+func TestValidUsername(t *testing.T) {
+	tests := []struct {
+		in   string
+		want bool
+	}{
+		{"admin", true},
+		{"a", true},
+		{"0", true},
+		{"alice.tan", true},
+		{"bob_2", true},
+		{"e0123456", true},
+		{"x-y", true},
+		{strings.Repeat("a", 64), true},
+		{strings.Repeat("a", 65), false},
+		{"", false},
+		{"Admin", false},
+		{".alice", false},
+		{"alice.", false},
+		{"-bob", false},
+		{"bob_", false},
+		{"al ice", false},
+		{"alice@example.com", false},
+		{"hub:admins", false},
+		{"*", false},
+		{"alice\x00", false},
+		{"ålice", false},
+	}
+	for _, tt := range tests {
+		if got := ValidUsername(tt.in); got != tt.want {
+			t.Errorf("ValidUsername(%q) = %v, want %v", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestNormalizeUsername(t *testing.T) {
+	for in, want := range map[string]string{"Admin": "admin", "  Alice.Tan ": "alice.tan", "bob": "bob", "": ""} {
+		if got := NormalizeUsername(in); got != want {
+			t.Errorf("NormalizeUsername(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if !ValidUsername(NormalizeUsername(" Admin ")) {
+		t.Error("a normalised mixed-case username should validate")
+	}
+}
+
+func TestCreateUserRequestValidate(t *testing.T) {
+	valid := func() CreateUserRequest {
+		return CreateUserRequest{Username: "operator1", Role: RoleOperator}
+	}
+	tests := []struct {
+		name       string
+		mutate     func(r *CreateUserRequest)
+		wantFields []string
+	}{
+		{"minimal valid", func(*CreateUserRequest) {}, nil},
+		{"all fields", func(r *CreateUserRequest) {
+			r.DisplayName = "Operator One"
+			r.Email = "op1@example.com"
+			r.TemporaryPassword = "anything, policy is the hub's job"
+		}, nil},
+		{"username empty", func(r *CreateUserRequest) { r.Username = "" }, []string{"username"}},
+		{"username uppercase", func(r *CreateUserRequest) { r.Username = "Operator1" }, []string{"username"}},
+		{"username too long", func(r *CreateUserRequest) { r.Username = strings.Repeat("a", 65) }, []string{"username"}},
+		{"role empty", func(r *CreateUserRequest) { r.Role = "" }, []string{"role"}},
+		{"role unknown", func(r *CreateUserRequest) { r.Role = "superuser" }, []string{"role"}},
+		{"displayName max", func(r *CreateUserRequest) { r.DisplayName = strings.Repeat("d", 128) }, nil},
+		{"displayName too long", func(r *CreateUserRequest) { r.DisplayName = strings.Repeat("d", 129) }, []string{"displayName"}},
+		{"displayName control char", func(r *CreateUserRequest) { r.DisplayName = "a\nb" }, []string{"displayName"}},
+		{"email invalid", func(r *CreateUserRequest) { r.Email = "not-an-email" }, []string{"email"}},
+		{"email with display name", func(r *CreateUserRequest) { r.Email = "Op <op@example.com>" }, []string{"email"}},
+		{"email too long", func(r *CreateUserRequest) { r.Email = strings.Repeat("e", 250) + "@x.io" }, []string{"email"}},
+		{"several errors at once", func(r *CreateUserRequest) {
+			r.Username = "-"
+			r.Email = "x"
+			r.Role = "root"
+		}, []string{"username", "email", "role"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := valid()
+			tt.mutate(&r)
+			err := r.Validate()
+			if len(tt.wantFields) == 0 {
+				if err != nil {
+					t.Fatalf("expected valid, got: %v", err)
+				}
+				return
+			}
+			assertFieldErrors(t, err, tt.wantFields...)
+		})
+	}
+}
+
+func TestUpdateUserRequestValidate(t *testing.T) {
+	tests := []struct {
+		name       string
+		req        UpdateUserRequest
+		wantFields []string
+	}{
+		{"role only", UpdateUserRequest{Role: rolep(RoleViewer)}, nil},
+		{"disabled only", UpdateUserRequest{Disabled: boolp(true)}, nil},
+		{"enable", UpdateUserRequest{Disabled: boolp(false)}, nil},
+		{"both", UpdateUserRequest{Role: rolep(RoleAdmin), Disabled: boolp(false)}, nil},
+		{"empty", UpdateUserRequest{}, []string{"role"}},
+		{"role invalid", UpdateUserRequest{Role: rolep("owner")}, []string{"role"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.req.Validate()
+			if len(tt.wantFields) == 0 {
+				if err != nil {
+					t.Fatalf("expected valid, got: %v", err)
+				}
+				return
+			}
+			assertFieldErrors(t, err, tt.wantFields...)
+		})
+	}
+}
+
+func TestCreateTokenRequestValidate(t *testing.T) {
+	tests := []struct {
+		name       string
+		req        CreateTokenRequest
+		wantFields []string
+	}{
+		{"name only", CreateTokenRequest{Name: "ci"}, nil},
+		{"hubctl style name", CreateTokenRequest{Name: "hubctl@my-laptop.local", ExpiresIn: "720h"}, nil},
+		{"name with inner space", CreateTokenRequest{Name: "my token"}, nil},
+		{"name max", CreateTokenRequest{Name: strings.Repeat("n", 64)}, nil},
+		{"name missing", CreateTokenRequest{}, []string{"name"}},
+		{"name blank", CreateTokenRequest{Name: "   "}, []string{"name"}},
+		{"name padded", CreateTokenRequest{Name: " ci"}, []string{"name"}},
+		{"name too long", CreateTokenRequest{Name: strings.Repeat("n", 65)}, []string{"name"}},
+		{"name control char", CreateTokenRequest{Name: "c\ti"}, []string{"name"}},
+		{"expiresIn minutes", CreateTokenRequest{Name: "ci", ExpiresIn: "90m"}, nil},
+		{"expiresIn not a duration", CreateTokenRequest{Name: "ci", ExpiresIn: "30d"}, []string{"expiresIn"}},
+		{"expiresIn zero means no expiry", CreateTokenRequest{Name: "ci", ExpiresIn: "0"}, nil},
+		{"expiresIn one year", CreateTokenRequest{Name: "ci", ExpiresIn: "8760h"}, nil},
+		{"expiresIn over a year", CreateTokenRequest{Name: "ci", ExpiresIn: "8761h"}, []string{"expiresIn"}},
+		{"expiresIn negative", CreateTokenRequest{Name: "ci", ExpiresIn: "-1h"}, []string{"expiresIn"}},
+		{"both bad", CreateTokenRequest{ExpiresIn: "soon"}, []string{"name", "expiresIn"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.req.Validate()
+			if len(tt.wantFields) == 0 {
+				if err != nil {
+					t.Fatalf("expected valid, got: %v", err)
+				}
+				return
+			}
+			assertFieldErrors(t, err, tt.wantFields...)
+		})
+	}
+}
+
+func TestCreateTokenWithPasswordRequestValidate(t *testing.T) {
+	// Credentials are never validation errors: an empty password must reach the
+	// login code and come back as 401 invalid_credentials.
+	r := CreateTokenWithPasswordRequest{TokenName: "hubctl@host"}
+	if err := r.Validate(); err != nil {
+		t.Fatalf("empty credentials must not fail validation: %v", err)
+	}
+	r = CreateTokenWithPasswordRequest{ExpiresIn: "1y"}
+	assertFieldErrors(t, r.Validate(), "tokenName", "expiresIn")
+}

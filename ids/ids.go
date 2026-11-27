@@ -17,6 +17,8 @@ import (
 const (
 	PrefixCluster  = "c-"
 	PrefixEndpoint = "ep-"
+	PrefixUser     = "u-" // doc 10 §10
+	PrefixAPIToken = "t-" // doc 10 §10; the ID of an API token row, not its secret
 )
 
 const (
@@ -36,11 +38,23 @@ func NewClusterID() string { return newID(PrefixCluster) }
 // NewEndpointID returns a new inference endpoint ID, "ep-" + 10 base32 characters.
 func NewEndpointID() string { return newID(PrefixEndpoint) }
 
+// NewUserID returns a new user ID, "u-" + 10 base32 characters.
+func NewUserID() string { return newID(PrefixUser) }
+
+// NewAPITokenID returns a new API token ID, "t-" + 10 base32 characters.
+func NewAPITokenID() string { return newID(PrefixAPIToken) }
+
 // IsClusterID reports whether s has the shape of a cluster ID.
 func IsClusterID(s string) bool { return hasShape(s, PrefixCluster) }
 
 // IsEndpointID reports whether s has the shape of an endpoint ID.
 func IsEndpointID(s string) bool { return hasShape(s, PrefixEndpoint) }
+
+// IsUserID reports whether s has the shape of a user ID.
+func IsUserID(s string) bool { return hasShape(s, PrefixUser) }
+
+// IsAPITokenID reports whether s has the shape of an API token ID.
+func IsAPITokenID(s string) bool { return hasShape(s, PrefixAPIToken) }
 
 // NewToken returns a new secret token: 32 random bytes as 64 lowercase hex characters.
 func NewToken() string {

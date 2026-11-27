@@ -14,6 +14,8 @@ func TestNewIDs(t *testing.T) {
 	}{
 		{"cluster", NewClusterID, IsClusterID, "c-"},
 		{"endpoint", NewEndpointID, IsEndpointID, "ep-"},
+		{"user", NewUserID, IsUserID, "u-"},
+		{"api token", NewAPITokenID, IsAPITokenID, "t-"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -56,6 +58,16 @@ func TestIDShape(t *testing.T) {
 		}
 		if got := IsEndpointID(tt.in); got != tt.endpoint {
 			t.Errorf("IsEndpointID(%q) = %v, want %v", tt.in, got, tt.endpoint)
+		}
+	}
+	for in, want := range map[string]bool{"u-k3jax2m4pq": true, "t-k3jax2m4pq": false, "u-k3jax2m4p": false} {
+		if got := IsUserID(in); got != want {
+			t.Errorf("IsUserID(%q) = %v, want %v", in, got, want)
+		}
+	}
+	for in, want := range map[string]bool{"t-k3jax2m4pq": true, "u-k3jax2m4pq": false, "hub_pat_k3jax2m4pq": false} {
+		if got := IsAPITokenID(in); got != want {
+			t.Errorf("IsAPITokenID(%q) = %v, want %v", in, got, want)
 		}
 	}
 }

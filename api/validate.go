@@ -2,9 +2,11 @@ package api
 
 import (
 	"fmt"
+	"net/mail"
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -233,4 +235,137 @@ func sortedKeys(m map[string]string) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// ---------- Auth (doc 10 §11) ----------
+
+// Auth field limits. The password policy (doc 10 §4.1) is enforced by the hub.
+const (
+	MaxUsernameLen    = 64
+	MaxDisplayNameLen = 128
+	MaxEmailLen       = 254
+	MaxTokenNameLen   = 64
+)
+
+var usernameRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$`)
+
+// NormalizeUsername returns the form usernames are stored and compared in:
+// trimmed and lowercase (doc 10 §1). Clients may call it before Validate.
+func NormalizeUsername(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+// ValidUsername reports whether s is a valid local username: 1-64 lowercase
+// letters, digits, '.', '_' or '-', starting and ending with a letter or digit.
+// Directory (LDAP) usernames are not checked with this.
+func ValidUsername(s string) bool {
+	return len(s) <= MaxUsernameLen && usernameRe.MatchString(s)
+}
+
+// Validate checks a local user create request. Username uniqueness
+// (CodeConflict) and the temporary password policy are checked by the hub.
+func (r CreateUserRequest) Validate() error {
+	var v ValidationError
+	if !ValidUsername(r.Username) {
+		v.add("username", "must be 1-%d lowercase letters, digits, '.', '_' or '-', starting and ending with a letter or digit", MaxUsernameLen)
+	}
+	validateText(&v, "displayName", r.DisplayName, MaxDisplayNameLen)
+	validateEmail(&v, r.Email)
+	validateRole(&v, r.Role)
+	return v.result()
+}
+
+// Validate checks a user update request. The last-admin guard (CodeLastAdmin)
+// and "role is rejected for non-local users" are checked by the hub.
+func (r UpdateUserRequest) Validate() error {
+	var v ValidationError
+	if r.Role == nil && r.Disabled == nil {
+		v.add("role", "nothing to update: set role and/or disabled")
+	}
+	if r.Role != nil {
+		validateRole(&v, *r.Role)
+	}
+	return v.result()
+}
+
+// Validate checks a token create request. Name uniqueness per user
+// (CodeConflict) and the hub's maximum lifetime are checked by the hub.
+func (r CreateTokenRequest) Validate() error {
+	var v ValidationError
+	validateTokenName(&v, "name", r.Name)
+	validateExpiresIn(&v, r.ExpiresIn)
+	return v.result()
+}
+
+// Validate checks the token fields of a create-token-with-password request.
+// It never looks at the credentials: those failures are 401
+// CodeInvalidCredentials, not validation errors (doc 10 §3.2).
+func (r CreateTokenWithPasswordRequest) Validate() error {
+	var v ValidationError
+	validateTokenName(&v, "tokenName", r.TokenName)
+	validateExpiresIn(&v, r.ExpiresIn)
+	return v.result()
+}
+
+func validateRole(v *ValidationError, r Role) {
+	if !r.Valid() {
+		v.add("role", "must be one of admin, operator, viewer")
+	}
+}
+
+func validateTokenName(v *ValidationError, field, name string) {
+	if strings.TrimSpace(name) == "" {
+		v.add(field, "is required")
+		return
+	}
+	if name != strings.TrimSpace(name) {
+		v.add(field, "must not start or end with whitespace")
+	}
+	validateText(v, field, name, MaxTokenNameLen)
+}
+
+// MaxTokenExpiresIn is the longest token lifetime a client can ask for (doc 10 §7).
+const MaxTokenExpiresIn = 365 * 24 * time.Hour
+
+// validateExpiresIn checks an optional Go duration ("720h"). Empty means the
+// hub's default; zero ("0") asks for no expiry, which the hub accepts only when
+// HUB_TOKEN_ALLOW_NO_EXPIRY is true.
+func validateExpiresIn(v *ValidationError, s string) {
+	if s == "" {
+		return
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		v.add("expiresIn", "%q is not a valid duration (examples: 720h, 2160h)", s)
+		return
+	}
+	switch {
+	case d < 0:
+		v.add("expiresIn", "must not be negative (use 0 for no expiry)")
+	case d > MaxTokenExpiresIn:
+		v.add("expiresIn", "must be at most 8760h (one year)")
+	}
+}
+
+// validateText checks an optional free-text field: length and no control characters.
+func validateText(v *ValidationError, field, s string, maxLen int) {
+	if len(s) > maxLen {
+		v.add(field, "must be at most %d characters", maxLen)
+	}
+	if strings.IndexFunc(s, unicode.IsControl) >= 0 {
+		v.add(field, "must not contain control characters")
+	}
+}
+
+func validateEmail(v *ValidationError, s string) {
+	if s == "" {
+		return
+	}
+	if len(s) > MaxEmailLen {
+		v.add("email", "must be at most %d characters", MaxEmailLen)
+		return
+	}
+	if a, err := mail.ParseAddress(s); err != nil || a.Address != s {
+		v.add("email", "must be a plain address like name@example.com")
+	}
 }
