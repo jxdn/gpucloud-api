@@ -25,9 +25,11 @@ For work across repos, clone [gpucloud-platform](https://github.com/jxdn/gpuclou
 
 | Package | Purpose |
 |---|---|
+| `api` | JSON types shared by hub, agent, hubctl and portal, plus request validation (spec 09 §5) |
+| `ids` | Cluster and endpoint IDs (`c-`/`ep-` + 10 base32 chars), secret tokens and their SHA-256 hashes |
 | `version` | Build version and commit, set with `-ldflags` |
 
-More packages (`api`, `ids`, `tunnel`) arrive in tasks T02 and T07.
+The `tunnel` package arrives in task T07.
 
 
 ## License
