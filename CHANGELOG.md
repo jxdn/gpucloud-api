@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## v0.6.0
+
+- Version skew detection (spec 11 §5): hub and agent must use the same gpucloud-api minor
+  version. New `tunnel.HeaderAPIVersion` (`X-Hub-API-Version`): the agent sends the
+  gpucloud-api version it was built with on the tunnel, status and desired-state requests,
+  and omits it when the version is unknown.
+- `version.APIVersion()`: the gpucloud-api module version of the running binary, read from
+  `runtime/debug.ReadBuildInfo` (follows a `replace` to a tagged module). Returns `""` for
+  workspace and directory-replace builds (`(devel)`), so those never warn.
+- `version.APIMinor(v)`: `"vMAJOR.MINOR"` of a version or pseudo-version, `""` when the
+  version is empty or malformed (treat as unknown). `version.ModulePath`.
+- No breaking changes: agents built against v0.5.0 don't send the header, and the hub treats
+  them as unknown.
+
 ## v0.5.0
 
 - T15: `AgentStatus.Validate` now checks the endpoint statuses (spec 09 §9.3, §9.6): at most

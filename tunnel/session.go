@@ -34,6 +34,10 @@ const (
 	Path               = "/agent/v1/tunnel" // the hub's tunnel route
 	HeaderClusterID    = "X-Hub-Cluster-ID"
 	HeaderAgentVersion = "X-Hub-Agent-Version"
+	// HeaderAPIVersion carries the gpucloud-api module version the agent was
+	// built with (version.APIVersion), so the hub can warn when the minor
+	// versions differ (spec 11 §5). Agents omit it when the version is unknown.
+	HeaderAPIVersion = "X-Hub-API-Version"
 )
 
 // ReadLimit bounds one WebSocket message. yamux frames are at most its

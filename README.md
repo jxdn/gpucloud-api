@@ -27,7 +27,7 @@ For work across repos, clone [gpucloud-platform](https://github.com/jxdn/gpuclou
 |---|---|
 | `api` | JSON types shared by hub, agent, hubctl and portal, plus request validation (spec 09 §5) |
 | `ids` | Cluster and endpoint IDs (`c-`/`ep-` + 10 base32 chars), secret tokens and their SHA-256 hashes |
-| `version` | Build version and commit, set with `-ldflags` |
+| `version` | Build version and commit, set with `-ldflags`; `APIVersion` and `APIMinor` for the hub-agent version skew check (spec 11 §5) |
 | `tunnel` | The hub-agent tunnel (spec 09 §9.1, spec 11 §2.1): WebSocket + yamux, with the hub as the yamux client |
 
 ### tunnel
