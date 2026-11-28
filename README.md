@@ -28,8 +28,27 @@ For work across repos, clone [gpucloud-platform](https://github.com/jxdn/gpuclou
 | `api` | JSON types shared by hub, agent, hubctl and portal, plus request validation (spec 09 §5) |
 | `ids` | Cluster and endpoint IDs (`c-`/`ep-` + 10 base32 chars), secret tokens and their SHA-256 hashes |
 | `version` | Build version and commit, set with `-ldflags` |
+| `tunnel` | The hub-agent tunnel (spec 09 §9.1, spec 11 §2.1): WebSocket + yamux, with the hub as the yamux client |
 
-The `tunnel` package arrives in task T07.
+### tunnel
+
+The agent dials out; the hub then sends HTTP requests to the agent through the tunnel.
+
+- **Hub:** after authenticating the agent, `tunnel.Serve(w, r, opts)` upgrades the request and
+  returns a `*Session`. Keep the handler blocked on `<-sess.Done()`: the connection lives on the
+  request's context. `sess.Transport()` is an `http.RoundTripper` to the agent (any URL host, e.g.
+  `http://agent/healthz`); streaming and `101 Switching Protocols` upgrades work through it.
+  `tunnel.Registry` keeps one session per cluster: `Put` closes a duplicate's older session,
+  `Remove` ignores a session that was already replaced, and their callbacks run one at a time so
+  status updates can't be reordered. Get the transport per request with `Registry.Transport`.
+- **Agent:** `tunnel.Dial(ctx, hubURL, header, handler, opts)` connects to `wss://<host>/agent/v1/tunnel`,
+  serves `handler` on every stream and reconnects until `ctx` ends: 1 s doubling to 30 s with
+  ±20 % jitter, reset after a session that lived over 60 s; every 60 s after a `401`, logging
+  `token rejected: re-install the agent from the portal`. `opts.RootCAs` adds the hub's CA (TLS 1.2+,
+  always verified); `HTTPS_PROXY` is honoured; redirects are not followed.
+- `http://` and `ws://` URLs are refused unless `DialOptions.AllowInsecure` is set, which only Go
+  tests do.
+- yamux keepalive every 15 s, write timeout 10 s; WebSocket messages up to 4 MiB (`ReadLimit`).
 
 
 ## License

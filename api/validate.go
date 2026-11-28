@@ -369,3 +369,33 @@ func validateEmail(v *ValidationError, s string) {
 		v.add("email", "must be a plain address like name@example.com")
 	}
 }
+
+// Limits on an agent status report (spec 09 §9.3). Larger values are bugs,
+// not real clusters.
+const (
+	MaxAgentVersionLen = 128     // agentVersion, kubernetesVersion
+	MaxReportedCount   = 1000000 // nodeCount, gpuAllocatable
+)
+
+// Validate checks an agent status report. Per-endpoint statuses are not
+// checked yet (they arrive with T13). The hub cuts an over-long applyError
+// rather than refusing the report, so it is not checked here either.
+func (s AgentStatus) Validate() error {
+	var v ValidationError
+	if len(s.AgentVersion) > MaxAgentVersionLen {
+		v.add("agentVersion", "at most %d characters", MaxAgentVersionLen)
+	}
+	if len(s.KubernetesVersion) > MaxAgentVersionLen {
+		v.add("kubernetesVersion", "at most %d characters", MaxAgentVersionLen)
+	}
+	if s.NodeCount < 0 || s.NodeCount > MaxReportedCount {
+		v.add("nodeCount", "must be between 0 and %d", MaxReportedCount)
+	}
+	if s.GPUAllocatable < 0 || s.GPUAllocatable > MaxReportedCount {
+		v.add("gpuAllocatable", "must be between 0 and %d", MaxReportedCount)
+	}
+	if s.AppliedRevision < 0 {
+		v.add("appliedRevision", "must not be negative")
+	}
+	return v.result()
+}

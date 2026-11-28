@@ -429,3 +429,43 @@ func TestCreateTokenWithPasswordRequestValidate(t *testing.T) {
 	r = CreateTokenWithPasswordRequest{ExpiresIn: "1y"}
 	assertFieldErrors(t, r.Validate(), "tokenName", "expiresIn")
 }
+
+func TestAgentStatusValidate(t *testing.T) {
+	long := strings.Repeat("v", MaxAgentVersionLen+1)
+	tests := []struct {
+		name string
+		in   AgentStatus
+		want string // "" = valid
+	}{
+		{"zero", AgentStatus{}, ""},
+		{"typical", AgentStatus{AgentVersion: "v0.3.0", KubernetesVersion: "v1.34.2", NodeCount: 3, GPUAllocatable: 8, AppliedRevision: 7, ApplyError: strings.Repeat("x", 10000)}, ""},
+		{"limits", AgentStatus{AgentVersion: long[1:], KubernetesVersion: long[1:], NodeCount: MaxReportedCount, GPUAllocatable: MaxReportedCount, AppliedRevision: 1 << 40}, ""},
+		{"long agent version", AgentStatus{AgentVersion: long}, "agentVersion: at most 128 characters"},
+		{"long k8s version", AgentStatus{KubernetesVersion: long}, "kubernetesVersion: at most 128 characters"},
+		{"negative nodes", AgentStatus{NodeCount: -1}, "nodeCount: must be between 0 and 1000000"},
+		{"too many nodes", AgentStatus{NodeCount: MaxReportedCount + 1}, "nodeCount: must be between 0 and 1000000"},
+		{"negative gpus", AgentStatus{GPUAllocatable: -1}, "gpuAllocatable: must be between 0 and 1000000"},
+		{"too many gpus", AgentStatus{GPUAllocatable: MaxReportedCount + 1}, "gpuAllocatable: must be between 0 and 1000000"},
+		{"negative revision", AgentStatus{AppliedRevision: -1}, "appliedRevision: must not be negative"},
+		{"all at once", AgentStatus{AgentVersion: long, KubernetesVersion: long, NodeCount: -1, GPUAllocatable: -1, AppliedRevision: -1},
+			"agentVersion: at most 128 characters; kubernetesVersion: at most 128 characters; nodeCount: must be between 0 and 1000000; gpuAllocatable: must be between 0 and 1000000; appliedRevision: must not be negative"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.in.Validate()
+			if tt.want == "" {
+				if err != nil {
+					t.Fatalf("want valid, got %v", err)
+				}
+				return
+			}
+			var ve *ValidationError
+			if !errors.As(err, &ve) {
+				t.Fatalf("want *ValidationError, got %v", err)
+			}
+			if err.Error() != tt.want {
+				t.Fatalf("got %q, want %q", err.Error(), tt.want)
+			}
+		})
+	}
+}

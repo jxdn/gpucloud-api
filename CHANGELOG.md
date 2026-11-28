@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## v0.3.0
+
+- T07: `tunnel` package, the hub-agent tunnel (spec 09 §9.1, spec 11 §2.1). Hub side:
+  `Serve` (WebSocket accept → `yamux.Client`), `Session` (`Transport`, `Done`, `Close`, `Closed`)
+  and `Registry` (`NewRegistry`, `Put`, `Remove`, `Get`, `Transport`, `Close`, `CloseAll`, `Len`).
+  Agent side: `Dial` (WebSocket dial → `yamux.Server`, serves an `http.Handler`, reconnects with
+  backoff; `DialOptions` with `RootCAs`, `Proxy`, `AllowInsecure`, `Logger`, `OnConnect`) and
+  `ErrTokenRejected`. Constants `Path`, `HeaderClusterID`, `HeaderAgentVersion`, `ReadLimit`.
+  New dependencies `github.com/coder/websocket` v1.8.15 and `github.com/hashicorp/yamux` v0.1.2.
+- `AgentStatus.Validate`: versions at most 128 characters, `nodeCount` and `gpuAllocatable`
+  0..1,000,000, `appliedRevision` not negative (`MaxAgentVersionLen`, `MaxReportedCount`). Moved
+  from the hub; the hub still cuts an over-long `applyError` instead of refusing it.
+
 ## v0.2.0
 
 - AUTH-01: auth types from doc 10 §11: `Role` (`RoleAdmin`, `RoleOperator`,
