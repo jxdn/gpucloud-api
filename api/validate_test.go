@@ -84,6 +84,13 @@ func TestCreateInferenceRequestValidate(t *testing.T) {
 		{"model max length", func(r *CreateInferenceRequest) { r.Model = strings.Repeat("m", 256) }, nil},
 		{"model whitespace", func(r *CreateInferenceRequest) { r.Model = "Qwen/Qwen 2.5" }, []string{"model"}},
 		{"model tab", func(r *CreateInferenceRequest) { r.Model = "a\tb" }, []string{"model"}},
+		{"model leading dash", func(r *CreateInferenceRequest) { r.Model = "--help" }, []string{"model"}},
+		{"model single dash", func(r *CreateInferenceRequest) { r.Model = "-" }, []string{"model"}},
+		{"vllm model leading dash", func(r *CreateInferenceRequest) {
+			r.Runtime = RuntimeVLLM
+			r.Model = "-Qwen/Qwen2.5-1.5B-Instruct"
+		}, []string{"model"}},
+		{"model inner dash ok", func(r *CreateInferenceRequest) { r.Model = "a-b--c" }, nil},
 		{"llamacpp model valid", func(r *CreateInferenceRequest) {
 			r.Runtime = RuntimeLlamaCPP
 			r.Model = "Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf"

@@ -191,6 +191,11 @@ func validateModel(v *ValidationError, runtime, model string) {
 	case strings.IndexFunc(model, unicode.IsSpace) >= 0:
 		v.add("model", "must not contain whitespace")
 		return
+	case strings.HasPrefix(model, "-"):
+		// vLLM takes the model as its first positional argument, so a leading
+		// "-" would be read as an option (spec 09 §8.1).
+		v.add("model", "must not start with '-'")
+		return
 	}
 	if runtime == RuntimeLlamaCPP {
 		if _, _, ok := SplitLlamaCPPModel(model); !ok {
@@ -378,7 +383,7 @@ const (
 )
 
 // Validate checks an agent status report. Per-endpoint statuses are not
-// checked yet (they arrive with T13). The hub cuts an over-long applyError
+// checked yet (they arrive with T15). The hub cuts an over-long applyError
 // rather than refusing the report, so it is not checked here either.
 func (s AgentStatus) Validate() error {
 	var v ValidationError

@@ -237,9 +237,9 @@ const DefaultPasswordTokenExpiresIn = 720 * time.Hour
 // CreateTokenWithPasswordRequest is the body of POST /api/v1/auth/token, used
 // by hubctl login: it checks the credentials and returns a new API token.
 type CreateTokenWithPasswordRequest struct {
-	LoginRequest
-	TokenName string `json:"tokenName"`
-	ExpiresIn string `json:"expiresIn,omitempty"` // Go duration, default "720h"; "0" = no expiry (if the hub allows it); max 8760h
+	LoginRequest `tstype:",extends"` // flattened in JSON; tygo emits "extends LoginRequest"
+	TokenName    string              `json:"tokenName"`
+	ExpiresIn    string              `json:"expiresIn,omitempty"` // Go duration, default "720h"; "0" = no expiry (if the hub allows it); max 8760h
 }
 
 // ChangePasswordRequest is the body of POST /api/v1/auth/password (local users).
@@ -312,6 +312,7 @@ const (
 	CodeNotFound            = "not_found"
 	CodeConflict            = "conflict"
 	CodeClusterNotConnected = "cluster_not_connected"
+	CodeEndpointNotReady    = "endpoint_not_ready" // 503 from /ep/{id}/*: the endpoint's phase is not Ready (spec 09 §7.4)
 
 	// Auth (doc 10).
 	CodeUnauthenticated        = "unauthenticated"          // 401: no valid session or token (§8)

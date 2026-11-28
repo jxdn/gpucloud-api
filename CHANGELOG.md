@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## v0.4.0
+
+- `CreateInferenceRequest.Validate`: `model` must not start with `-`. vLLM takes the model as
+  its first positional argument (spec 09 §8.1), so it would be read as an option. Applies to
+  every runtime. Requests that were valid before stay valid unless their model starts with `-`.
+- Kube proxy identity constants shared by hub and agent (doc 10 §9): `HeaderIdentityPrefix`,
+  `HeaderIdentityUser` (`X-Hub-Identity-User`), `HeaderIdentityGroup` (`X-Hub-Identity-Group`),
+  `KubeGroupAdmins` (`hub:admins`), `KubeGroupOperators` (`hub:operators`), `KubeGroupViewers`
+  (`hub:viewers`), plus `KubeGroups()` and `KubeGroupForRole(Role)` (unknown roles map to viewers).
+- `CodeEndpointNotReady` (`endpoint_not_ready`), the 503 code of the inference proxy (spec 09 §7.4).
+- `CreateTokenWithPasswordRequest`: the embedded `LoginRequest` is tagged `tstype:",extends"`
+  so tygo emits `extends LoginRequest` instead of a nested field. The JSON is unchanged (flat).
+
 ## v0.3.0
 
 - T07: `tunnel` package, the hub-agent tunnel (spec 09 §9.1, spec 11 §2.1). Hub side:
