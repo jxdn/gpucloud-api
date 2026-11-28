@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v0.5.0
+
+- T15: `AgentStatus.Validate` now checks the endpoint statuses (spec 09 §9.3, §9.6): at most
+  `MaxStatusEndpoints` (1000) entries; each `id` an endpoint ID (`ids.IsEndpointID`) and not
+  repeated; `phase` one of `Deploying`, `Ready`, `Failed`; `replicas` and `readyReplicas`
+  0..1,000,000; `message` valid UTF-8 and at most `MaxEndpointMessageLen` (2048) bytes. It
+  also checks `presentEndpointIds`: at most 1000 entries, each an endpoint ID, no duplicates.
+  Reports that were valid before stay valid unless they carry such bad entries.
+- `ReportablePhase(EndpointPhase)`: the phases an agent may report. `Pending` and `Deleting`
+  belong to the hub.
+
 ## v0.4.0
 
 - `CreateInferenceRequest.Validate`: `model` must not start with `-`. vLLM takes the model as

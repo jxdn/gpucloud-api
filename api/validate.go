@@ -8,8 +8,11 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"k8s.io/apimachinery/pkg/api/resource"
+
+	"github.com/jxdn/gpucloud-api/ids"
 )
 
 // Validation limits from spec 09 §5.1.
@@ -376,15 +379,26 @@ func validateEmail(v *ValidationError, s string) {
 }
 
 // Limits on an agent status report (spec 09 §9.3). Larger values are bugs,
-// not real clusters.
+// not real clusters; they bound how much one report can make the hub store.
 const (
-	MaxAgentVersionLen = 128     // agentVersion, kubernetesVersion
-	MaxReportedCount   = 1000000 // nodeCount, gpuAllocatable
+	MaxAgentVersionLen    = 128     // agentVersion, kubernetesVersion
+	MaxReportedCount      = 1000000 // nodeCount, gpuAllocatable
+	MaxStatusEndpoints    = 1000    // entries in endpoints, and in presentEndpointIds
+	MaxEndpointMessageLen = 2048    // bytes of an endpoint status message (the agent cuts at 300 characters)
 )
 
-// Validate checks an agent status report. Per-endpoint statuses are not
-// checked yet (they arrive with T15). The hub cuts an over-long applyError
-// rather than refusing the report, so it is not checked here either.
+// ReportablePhase reports whether an agent may report phase p for an
+// endpoint (spec 09 §9.6): Deploying, Ready or Failed. Pending and Deleting
+// belong to the hub.
+func ReportablePhase(p EndpointPhase) bool {
+	return p == PhaseDeploying || p == PhaseReady || p == PhaseFailed
+}
+
+// Validate checks an agent status report: versions and counts, and every
+// endpoint status and present endpoint ID (well-formed endpoint IDs, no
+// duplicates, reportable phases, bounded counts and messages). The hub cuts
+// an over-long applyError rather than refusing the report, so it is not
+// checked here.
 func (s AgentStatus) Validate() error {
 	var v ValidationError
 	if len(s.AgentVersion) > MaxAgentVersionLen {
@@ -402,5 +416,58 @@ func (s AgentStatus) Validate() error {
 	if s.AppliedRevision < 0 {
 		v.add("appliedRevision", "must not be negative")
 	}
+	validateEndpointStatuses(&v, s.Endpoints)
+	validatePresentIDs(&v, s.PresentEndpointIDs)
 	return v.result()
+}
+
+func validateEndpointStatuses(v *ValidationError, eps []EndpointStatus) {
+	if len(eps) > MaxStatusEndpoints {
+		v.add("endpoints", "at most %d entries", MaxStatusEndpoints)
+		return // don't report thousands of field errors
+	}
+	seen := make(map[string]bool, len(eps))
+	for i, e := range eps {
+		f := fmt.Sprintf("endpoints[%d]", i)
+		switch {
+		case !ids.IsEndpointID(e.ID):
+			v.add(f+".id", "must be an endpoint ID like ep-k3jax2m4pq")
+		case seen[e.ID]:
+			v.add(f+".id", "duplicate endpoint %s", e.ID)
+		}
+		seen[e.ID] = true
+		if !ReportablePhase(e.Phase) {
+			v.add(f+".phase", "must be Deploying, Ready or Failed")
+		}
+		if e.Replicas < 0 || e.Replicas > MaxReportedCount {
+			v.add(f+".replicas", "must be between 0 and %d", MaxReportedCount)
+		}
+		if e.ReadyReplicas < 0 || e.ReadyReplicas > MaxReportedCount {
+			v.add(f+".readyReplicas", "must be between 0 and %d", MaxReportedCount)
+		}
+		if len(e.Message) > MaxEndpointMessageLen {
+			v.add(f+".message", "at most %d bytes", MaxEndpointMessageLen)
+		}
+		if !utf8.ValidString(e.Message) {
+			v.add(f+".message", "must be valid UTF-8")
+		}
+	}
+}
+
+func validatePresentIDs(v *ValidationError, present []string) {
+	if len(present) > MaxStatusEndpoints {
+		v.add("presentEndpointIds", "at most %d entries", MaxStatusEndpoints)
+		return
+	}
+	seen := make(map[string]bool, len(present))
+	for i, id := range present {
+		f := fmt.Sprintf("presentEndpointIds[%d]", i)
+		switch {
+		case !ids.IsEndpointID(id):
+			v.add(f, "must be an endpoint ID like ep-k3jax2m4pq")
+		case seen[id]:
+			v.add(f, "duplicate endpoint %s", id)
+		}
+		seen[id] = true
+	}
 }

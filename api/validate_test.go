@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/jxdn/gpucloud-api/ids"
 )
 
 // Catalog used by the tests, mirroring spec 09 §8.1.
@@ -474,5 +476,88 @@ func TestAgentStatusValidate(t *testing.T) {
 				t.Fatalf("got %q, want %q", err.Error(), tt.want)
 			}
 		})
+	}
+}
+
+func TestAgentStatusValidateEndpoints(t *testing.T) {
+	const (
+		ep1 = "ep-k3jax2m4pq"
+		ep2 = "ep-7hd2kq4wzn"
+	)
+	ok := func(id string, p EndpointPhase) EndpointStatus {
+		return EndpointStatus{ID: id, Phase: p, Replicas: 1, ReadyReplicas: 0, Message: "0/1 ready: pulling image"}
+	}
+	many := func(n int) ([]EndpointStatus, []string) {
+		eps := make([]EndpointStatus, n)
+		present := make([]string, n)
+		for i := range eps {
+			present[i] = ids.NewEndpointID()
+			eps[i] = ok(present[i], PhaseReady)
+		}
+		return eps, present
+	}
+	maxEps, maxPresent := many(MaxStatusEndpoints)
+	overEps, overPresent := many(MaxStatusEndpoints + 1)
+
+	tests := []struct {
+		name string
+		in   AgentStatus
+		want string // "" = valid
+	}{
+		{"nil lists", AgentStatus{}, ""},
+		{"empty lists", AgentStatus{Endpoints: []EndpointStatus{}, PresentEndpointIDs: []string{}}, ""},
+		{"every reportable phase", AgentStatus{
+			Endpoints:          []EndpointStatus{ok(ep1, PhaseDeploying), ok(ep2, PhaseFailed), ok(ids.NewEndpointID(), PhaseReady)},
+			PresentEndpointIDs: []string{ep1, ep2},
+		}, ""},
+		{"present but not reported", AgentStatus{PresentEndpointIDs: []string{ep1}}, ""},
+		{"at the limits", AgentStatus{Endpoints: maxEps, PresentEndpointIDs: maxPresent}, ""},
+		{"longest message", AgentStatus{Endpoints: []EndpointStatus{{ID: ep1, Phase: PhaseFailed, Message: strings.Repeat("m", MaxEndpointMessageLen)}}}, ""},
+		{"replica limits", AgentStatus{Endpoints: []EndpointStatus{{ID: ep1, Phase: PhaseReady, Replicas: MaxReportedCount, ReadyReplicas: MaxReportedCount}}}, ""},
+
+		{"too many endpoints", AgentStatus{Endpoints: overEps}, "endpoints: at most 1000 entries"},
+		{"too many present", AgentStatus{PresentEndpointIDs: overPresent}, "presentEndpointIds: at most 1000 entries"},
+		{"empty id", AgentStatus{Endpoints: []EndpointStatus{ok("", PhaseReady)}}, "endpoints[0].id: must be an endpoint ID like ep-k3jax2m4pq"},
+		{"cluster id", AgentStatus{Endpoints: []EndpointStatus{ok("c-k3jax2m4pq", PhaseReady)}}, "endpoints[0].id: must be an endpoint ID like ep-k3jax2m4pq"},
+		{"upper-case id", AgentStatus{Endpoints: []EndpointStatus{ok("ep-K3JAX2M4PQ", PhaseReady)}}, "endpoints[0].id: must be an endpoint ID like ep-k3jax2m4pq"},
+		{"duplicate id", AgentStatus{Endpoints: []EndpointStatus{ok(ep1, PhaseReady), ok(ep1, PhaseFailed)}}, "endpoints[1].id: duplicate endpoint ep-k3jax2m4pq"},
+		{"phase pending", AgentStatus{Endpoints: []EndpointStatus{ok(ep1, PhasePending)}}, "endpoints[0].phase: must be Deploying, Ready or Failed"},
+		{"phase deleting", AgentStatus{Endpoints: []EndpointStatus{ok(ep1, PhaseDeleting)}}, "endpoints[0].phase: must be Deploying, Ready or Failed"},
+		{"phase empty", AgentStatus{Endpoints: []EndpointStatus{ok(ep1, "")}}, "endpoints[0].phase: must be Deploying, Ready or Failed"},
+		{"phase lower-case", AgentStatus{Endpoints: []EndpointStatus{ok(ep1, "ready")}}, "endpoints[0].phase: must be Deploying, Ready or Failed"},
+		{"negative replicas", AgentStatus{Endpoints: []EndpointStatus{{ID: ep1, Phase: PhaseReady, Replicas: -1}}}, "endpoints[0].replicas: must be between 0 and 1000000"},
+		{"too many ready", AgentStatus{Endpoints: []EndpointStatus{{ID: ep1, Phase: PhaseReady, ReadyReplicas: MaxReportedCount + 1}}}, "endpoints[0].readyReplicas: must be between 0 and 1000000"},
+		{"long message", AgentStatus{Endpoints: []EndpointStatus{{ID: ep1, Phase: PhaseFailed, Message: strings.Repeat("m", MaxEndpointMessageLen+1)}}}, "endpoints[0].message: at most 2048 bytes"},
+		{"invalid utf-8 message", AgentStatus{Endpoints: []EndpointStatus{{ID: ep1, Phase: PhaseFailed, Message: "bad \xff"}}}, "endpoints[0].message: must be valid UTF-8"},
+		{"bad present id", AgentStatus{PresentEndpointIDs: []string{ep1, "inf-qwen"}}, "presentEndpointIds[1]: must be an endpoint ID like ep-k3jax2m4pq"},
+		{"duplicate present id", AgentStatus{PresentEndpointIDs: []string{ep1, ep2, ep1}}, "presentEndpointIds[2]: duplicate endpoint ep-k3jax2m4pq"},
+		{"several at once", AgentStatus{
+			Endpoints:          []EndpointStatus{{ID: "x", Phase: "Weird", Replicas: -1}},
+			PresentEndpointIDs: []string{""},
+		}, "endpoints[0].id: must be an endpoint ID like ep-k3jax2m4pq; endpoints[0].phase: must be Deploying, Ready or Failed; endpoints[0].replicas: must be between 0 and 1000000; presentEndpointIds[0]: must be an endpoint ID like ep-k3jax2m4pq"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.in.Validate()
+			if tt.want == "" {
+				if err != nil {
+					t.Fatalf("want valid, got %v", err)
+				}
+				return
+			}
+			if err == nil || err.Error() != tt.want {
+				t.Fatalf("got %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestReportablePhase(t *testing.T) {
+	for p, want := range map[EndpointPhase]bool{
+		PhasePending: false, PhaseDeploying: true, PhaseReady: true, PhaseFailed: true, PhaseDeleting: false, "": false,
+	} {
+		if got := ReportablePhase(p); got != want {
+			t.Errorf("ReportablePhase(%q) = %v, want %v", p, got, want)
+		}
 	}
 }
