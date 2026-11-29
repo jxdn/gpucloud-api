@@ -17,9 +17,13 @@ import (
 const (
 	PrefixCluster  = "c-"
 	PrefixEndpoint = "ep-"
-	PrefixUser     = "u-" // doc 10 §10
-	PrefixAPIToken = "t-" // doc 10 §10; the ID of an API token row, not its secret
+	PrefixUser     = "u-"   // doc 10 §10
+	PrefixAPIToken = "t-"   // doc 10 §10; the ID of an API token row, not its secret
+	PrefixPod      = "pod-" // spec 13 §3.1; also the StatefulSet's name, as is
 )
+
+// PodNamespacePrefix starts every per-user pods namespace (spec 13 D1).
+const PodNamespacePrefix = "hub-"
 
 const (
 	randLen     = 10 // base32 characters after the prefix (50 bits)
@@ -29,6 +33,7 @@ const (
 
 var (
 	randRe  = regexp.MustCompile(`^[a-z2-7]{10}$`)
+	podNsRe = regexp.MustCompile(`^hub-u-[a-z2-7]{10}$`)
 	tokenRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
@@ -44,6 +49,9 @@ func NewUserID() string { return newID(PrefixUser) }
 // NewAPITokenID returns a new API token ID, "t-" + 10 base32 characters.
 func NewAPITokenID() string { return newID(PrefixAPIToken) }
 
+// NewPodID returns a new GPU pod ID, "pod-" + 10 base32 characters (spec 13 §3.1).
+func NewPodID() string { return newID(PrefixPod) }
+
 // IsClusterID reports whether s has the shape of a cluster ID.
 func IsClusterID(s string) bool { return hasShape(s, PrefixCluster) }
 
@@ -55,6 +63,23 @@ func IsUserID(s string) bool { return hasShape(s, PrefixUser) }
 
 // IsAPITokenID reports whether s has the shape of an API token ID.
 func IsAPITokenID(s string) bool { return hasShape(s, PrefixAPIToken) }
+
+// IsPodID reports whether s has the shape of a GPU pod ID.
+func IsPodID(s string) bool { return hasShape(s, PrefixPod) }
+
+// PodNamespace returns the namespace of a user's GPU pods on every cluster:
+// "hub-" + the user ID, e.g. "hub-u-abcdefghij" (spec 13 §3.1, D1). It
+// returns "" when userID isn't a user ID.
+func PodNamespace(userID string) string {
+	if !IsUserID(userID) {
+		return ""
+	}
+	return PodNamespacePrefix + userID
+}
+
+// IsPodNamespace reports whether ns is a per-user pods namespace,
+// ^hub-u-[a-z2-7]{10}$ (spec 13 §4.2: the agent's namespace guard).
+func IsPodNamespace(ns string) bool { return podNsRe.MatchString(ns) }
 
 // NewToken returns a new secret token: 32 random bytes as 64 lowercase hex characters.
 func NewToken() string {

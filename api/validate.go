@@ -418,6 +418,7 @@ func (s AgentStatus) Validate() error {
 	}
 	validateEndpointStatuses(&v, s.Endpoints)
 	validatePresentIDs(&v, s.PresentEndpointIDs)
+	s.validatePodFields(&v)
 	return v.result()
 }
 

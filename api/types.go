@@ -148,8 +148,15 @@ type Event struct {
 // DesiredState is what the agent should have applied in its cluster.
 type DesiredState struct {
 	Revision  int64             `json:"revision"`
-	Namespace string            `json:"namespace"` // always "hub-workloads" in MVP-1
+	Namespace string            `json:"namespace"` // always "hub-workloads"
 	Objects   []json.RawMessage `json:"objects"`   // full K8s objects (apiVersion, kind, metadata, spec)
+
+	// GPU pods (spec 13 §4.2). Empty from hubs without pods; an agent then
+	// manages hub-workloads only.
+	Namespaces       []string     `json:"namespaces,omitempty"`       // the managed namespaces, hub-workloads included
+	DeletePVCs       []ObjectRef  `json:"deletePVCs,omitempty"`       // tombstones (Destroy); PVCs are never pruned by absence
+	DeleteNamespaces []string     `json:"deleteNamespaces,omitempty"` // tombstones (the user's last pod is gone)
+	RestartPods      []RestartRef `json:"restartPods,omitempty"`      // each restarts its pod once
 }
 
 // AgentStatus is what the agent reports to the hub.
@@ -162,6 +169,14 @@ type AgentStatus struct {
 	ApplyError         string           `json:"applyError,omitempty"`
 	Endpoints          []EndpointStatus `json:"endpoints"`          // one per endpoint in the applied desired state
 	PresentEndpointIDs []string         `json:"presentEndpointIds"` // every managed endpoint ID still found in the cluster
+
+	// GPU pods (spec 13 §4.1, §4.4). Omitted by agents without pods.
+	PodsSupported     bool               `json:"podsSupported,omitempty"` // this agent version, and its RBAC check passed
+	Nodes             []NodeInventory    `json:"nodes,omitempty"`         // every node, GPU fields where labelled
+	StorageClasses    []StorageClassInfo `json:"storageClasses,omitempty"`
+	Pods              []PodStatus        `json:"pods,omitempty"`              // one per pod in the applied desired state
+	PresentPodIDs     []string           `json:"presentPodIds,omitempty"`     // hub.local/pod-id of managed StatefulSets and PVCs still found
+	PresentNamespaces []string           `json:"presentNamespaces,omitempty"` // managed hub-u-* namespaces still found
 }
 
 // EndpointStatus is the agent's view of one endpoint.

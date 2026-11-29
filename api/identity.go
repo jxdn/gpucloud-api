@@ -16,6 +16,11 @@ const (
 	KubeGroupAdmins    = "hub:admins"
 	KubeGroupOperators = "hub:operators"
 	KubeGroupViewers   = "hub:viewers"
+	// KubeGroupUsers is the group of the user role on pod endpoints only
+	// (logs, exec, port-forward; spec 13 §5.5). No ClusterRoleBinding names
+	// it: each user's RoleBinding hub-pod-user in their own namespace binds
+	// the user, not the group (spec 13 §3.1, §4.3).
+	KubeGroupUsers = "hub:users"
 )
 
 // KubeGroups returns the three groups an agent may impersonate, admins first.
@@ -39,4 +44,21 @@ func KubeGroupForRole(r Role) string {
 	default:
 		return ""
 	}
+}
+
+// PodIdentityGroup is the group the hub sends on pod endpoints (logs, exec,
+// port-forward; spec 13 §5.5): KubeGroupForRole(r), except that a user, who
+// has no kubectl, gets KubeGroupUsers. "" for unknown roles.
+func PodIdentityGroup(r Role) string {
+	if r == RoleUser {
+		return KubeGroupUsers
+	}
+	return KubeGroupForRole(r)
+}
+
+// AgentKubeGroups returns every group the agent accepts in
+// X-Hub-Identity-Group: KubeGroups() plus KubeGroupUsers (spec 13 §4.3).
+// The slice is a fresh copy.
+func AgentKubeGroups() []string {
+	return append(KubeGroups(), KubeGroupUsers)
 }

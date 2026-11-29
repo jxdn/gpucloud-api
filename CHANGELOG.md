@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## v0.9.0
+
+- P1-1, GPU pod types and validation (spec 13 §1.2, §3, §4, §5.1). No new dependencies.
+  - `ids`: `PrefixPod` (`pod-`), `NewPodID`, `IsPodID`; `PodNamespace(userID)` (`hub-<userId>`,
+    `""` for a non-user ID) and `IsPodNamespace` (`^hub-u-[a-z2-7]{10}$`).
+  - Identity: `KubeGroupUsers` (`hub:users`), `PodIdentityGroup(role)` (the role's group, but
+    `hub:users` for `user`; for pod logs, exec and port-forward), `AgentKubeGroups()` (the three
+    kubectl groups plus `hub:users`). `KubeGroups()` and `KubeGroupForRole()` are unchanged.
+  - GPU models: `GPUModel` (A40, H100, H200, B200), `OfferedGPUModels`, `GPUModel.Valid`,
+    `ModelMinCUDA` (B200 12.8, others 12.4) and `ModelForProduct`, the first-token rule on the
+    GFD product label (no substring match, no MIG, `-SHARED` stripped). `CUDAVersion` with
+    `ParseCUDAVersion`, `String`, `IsZero` and integer `AtLeast` (12.10 ≥ 12.4).
+  - Types (`api/pods.go`): `NodeInventory`, `StorageClassInfo`, `PodPhase` (+
+    `ReportablePodPhase`), `PodStatus`, `ObjectRef`, `RestartRef`, `PodPort`, `PodTemplate`,
+    `CreatePodRequest`, `PodDesired`, `Pod`, `GPUOffer`, `OfferQuery` (`ParseOfferQuery`,
+    `Values`, `OfferSort*`) and `ClusterPodSettings`.
+  - `AgentStatus` gains `podsSupported`, `nodes`, `storageClasses`, `pods`, `presentPodIds`
+    and `presentNamespaces`; `DesiredState` gains `namespaces`, `deletePVCs`,
+    `deleteNamespaces` and `restartPods`. All `omitempty`: old agents and hubs see the same JSON.
+  - Validation: `CreatePodRequest.Validate(tpl, allowCustomImage)` (env names starting with
+    `NVIDIA_` refused; `ValidImageRef`, a dependency-free subset of the distribution
+    reference grammar; `ValidPortName`), `ClusterPodSettings.Validate`, and bounded checks of
+    the new `AgentStatus` fields in `AgentStatus.Validate`.
+
 ## v0.8.0
 
 - P1-0, the `user` role (doc 10 §2, spec 13 §1.1): the end user, who runs the platform's apps

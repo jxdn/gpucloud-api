@@ -41,3 +41,29 @@ func TestKubeGroupForRole(t *testing.T) {
 		t.Fatal("KubeGroups must return a copy")
 	}
 }
+
+func TestPodIdentityGroup(t *testing.T) {
+	for r, want := range map[Role]string{
+		RoleAdmin: KubeGroupAdmins, RoleOperator: KubeGroupOperators, RoleViewer: KubeGroupViewers,
+		RoleUser: KubeGroupUsers, "": "", "root": "", "User": "",
+	} {
+		if got := PodIdentityGroup(r); got != want {
+			t.Errorf("PodIdentityGroup(%q) = %q, want %q", r, got, want)
+		}
+	}
+	if KubeGroupForRole(RoleUser) != "" {
+		t.Error("users still have no kubectl group")
+	}
+}
+
+func TestAgentKubeGroups(t *testing.T) {
+	want := []string{KubeGroupAdmins, KubeGroupOperators, KubeGroupViewers, KubeGroupUsers}
+	g := AgentKubeGroups()
+	if !slices.Equal(g, want) {
+		t.Fatalf("AgentKubeGroups() = %v, want %v", g, want)
+	}
+	g[3] = "system:masters"
+	if AgentKubeGroups()[3] != KubeGroupUsers || len(KubeGroups()) != 3 {
+		t.Fatal("AgentKubeGroups must return a copy and leave KubeGroups alone")
+	}
+}
