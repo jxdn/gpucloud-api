@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+## v0.7.0
+
+- Token metering through the LiteLLM add-on (spec 12 §4). New file `api/usage.go`:
+  - `UsageCounters` (requests, errors, promptTokens, completionTokens, totalTokens),
+    `UsageRow` (the group fields of the requested dimensions, plus the counters, flattened)
+    and `UsageResponse` (`from`, `to`, `groupBy`, `rows`, `totals`), the body of
+    `GET /api/v1/usage`. Usage is daily (UTC).
+  - `UsageGroupBy` with `day`, `endpoint`, `model`, `user`, `token`, and `UsageGroupBys` (also
+    the row sort order). A query groups by `day`, by one of the others, or by `day` and one of
+    the others; default `day`. `UsageQuery.Dimension()` returns the one that isn't `day`.
+  - `UsageQuery`, `ParseUsageQuery(url.Values, now)`, `UsageQuery.Normalize(now)` and
+    `UsageQuery.Values()`. `from`/`to` are RFC 3339 times or dates (`2026-11-29`). `to`
+    defaults to now and is rounded **up** to midnight UTC, so it is exclusive and today is
+    included; `from` defaults to `to` minus 7 days and is rounded down. At most 400 days
+    apart (`MaxUsageRange`). Unknown or repeated `groupBy` values, or two dimensions besides
+    `day`, are refused. Filters `endpointId`, `userId` (IDs of their kind) and `model` (the
+    served model name, model field limits). A parameter given twice is refused; unknown
+    parameters are ignored.
+  - `UsageDayFormat`: the layout of `UsageRow.day`.
+  - Names in a row (`endpointName`, `clusterId`, `clusterName`, `username`, `tokenName`) are
+    looked up by the hub and left out when the object no longer exists.
+- `SystemStatus` (`GET /api/v1/system/status`) with `LiteLLMStatus` (`enabled`, `healthy`,
+  `message`), so clients can show "Usage metering is not enabled".
+- `CodeMeteringUnavailable` (`metering_unavailable`): the OpenAI-format 503 of a metered call
+  while LiteLLM is down.
+
 ## v0.6.0
 
 - Version skew detection (spec 11 §5): hub and agent must use the same gpucloud-api minor
