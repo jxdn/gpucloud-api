@@ -85,6 +85,23 @@ type InferenceEndpoint struct {
 	UpdatedAt     time.Time         `json:"updatedAt"`
 }
 
+// InferenceEndpointSummary is what GET /api/v1/inference and
+// /api/v1/inference/{id} return to a user (doc 10 §2): enough to find and
+// call an endpoint, without cluster or runtime details. The other roles get
+// InferenceEndpoint.
+type InferenceEndpointSummary struct {
+	ID    string        `json:"id"`
+	Name  string        `json:"name"`  // also the served model name
+	Model string        `json:"model"` // runtime-specific, see spec 09 §8
+	Phase EndpointPhase `json:"phase"`
+	URL   string        `json:"url"` // {public}/ep/{id}/v1
+}
+
+// Summary returns the endpoint's InferenceEndpointSummary.
+func (e InferenceEndpoint) Summary() InferenceEndpointSummary {
+	return InferenceEndpointSummary{ID: e.ID, Name: e.Name, Model: e.Model, Phase: e.Phase, URL: e.URL}
+}
+
 // CreateInferenceRequest is the body of POST /api/v1/inference.
 type CreateInferenceRequest struct {
 	ClusterID string            `json:"clusterId"`
@@ -170,20 +187,24 @@ type SystemCA struct {
 // Role is a user's global hub role (doc 10 §2).
 type Role string
 
-// Roles, from most to least privileged.
+// The global roles (doc 10 §2). They aren't a strict ladder: a user runs
+// the platform's apps (GPU pod templates, spec 13) and calls models but sees
+// no infrastructure, so less than a viewer, who sees clusters and endpoints
+// and has kubectl view.
 const (
 	RoleAdmin    Role = "admin"
 	RoleOperator Role = "operator"
+	RoleUser     Role = "user"
 	RoleViewer   Role = "viewer"
 )
 
-// Roles lists every role, from most to least privileged.
-var Roles = []Role{RoleAdmin, RoleOperator, RoleViewer}
+// Roles lists every role, admin first.
+var Roles = []Role{RoleAdmin, RoleOperator, RoleUser, RoleViewer}
 
-// Valid reports whether r is one of the three roles.
+// Valid reports whether r is one of the roles.
 func (r Role) Valid() bool {
 	switch r {
-	case RoleAdmin, RoleOperator, RoleViewer:
+	case RoleAdmin, RoleOperator, RoleUser, RoleViewer:
 		return true
 	}
 	return false
@@ -319,6 +340,7 @@ const (
 	CodeInvalidCredentials     = "invalid_credentials"      // 401: any login failure (§3.2)
 	CodeForbidden              = "forbidden"                // 403: role too low, or wrong install token
 	CodeNoAccess               = "no_access"                // 403: authenticated, but no hub role (§3.2)
+	CodeNoKubeAccess           = "no_kube_access"           // 403 from /k8s/*: the role has no kubectl access (user, §2)
 	CodeAccountDisabled        = "account_disabled"         // 403 (§3.2)
 	CodePasswordChangeRequired = "password_change_required" // 403 (§4.3)
 	CodeCSRF                   = "csrf"                     // 403: Origin check failed (§6)

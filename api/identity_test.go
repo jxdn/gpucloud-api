@@ -24,8 +24,10 @@ func TestKubeGroupForRole(t *testing.T) {
 		{RoleAdmin, KubeGroupAdmins},
 		{RoleOperator, KubeGroupOperators},
 		{RoleViewer, KubeGroupViewers},
-		{"", KubeGroupViewers},     // unknown roles get the least privilege
-		{"root", KubeGroupViewers}, // never an admin group by accident
+		{RoleUser, ""}, // no kubectl (spec 13 §1.1)
+		{"", ""},       // unknown roles get no group
+		{"root", ""},   // never an admin group by accident
+		{"Viewer", ""}, // case matters
 	}
 	for _, tt := range tests {
 		if got := KubeGroupForRole(tt.role); got != tt.want {

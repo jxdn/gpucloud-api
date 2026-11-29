@@ -24,15 +24,19 @@ func KubeGroups() []string {
 	return []string{KubeGroupAdmins, KubeGroupOperators, KubeGroupViewers}
 }
 
-// KubeGroupForRole returns the group a hub role impersonates. Anything that is
-// not admin or operator gets the least privileged group, viewers.
+// KubeGroupForRole returns the group a hub role impersonates, or "" for a
+// role with no kubectl access: user (doc 10 §2, spec 13 §1.1), and any
+// unknown role. The hub refuses /k8s/* to a caller without a group, and the
+// install manifest binds no group for users.
 func KubeGroupForRole(r Role) string {
 	switch r {
 	case RoleAdmin:
 		return KubeGroupAdmins
 	case RoleOperator:
 		return KubeGroupOperators
-	default:
+	case RoleViewer:
 		return KubeGroupViewers
+	default:
+		return ""
 	}
 }

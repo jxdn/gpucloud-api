@@ -30,6 +30,23 @@ func TestJSONFieldNames(t *testing.T) {
 	}
 }
 
+// A user's view of an endpoint has exactly these five fields.
+func TestInferenceEndpointSummary(t *testing.T) {
+	e := InferenceEndpoint{
+		ID: "ep-abcdefghij", ClusterID: "c-abcdefghij", ClusterName: "edge-1", Name: "qwen",
+		Runtime: "vllm", Model: "Qwen/Qwen2.5-0.5B", GPUs: 1, Replicas: 1, Env: map[string]string{"A": "b"},
+		Phase: PhaseReady, Message: "ok", ReadyReplicas: 1, URL: "https://hub.example/ep/ep-abcdefghij/v1",
+	}
+	b, err := json.Marshal(e.Summary())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"id":"ep-abcdefghij","name":"qwen","model":"Qwen/Qwen2.5-0.5B","phase":"Ready","url":"https://hub.example/ep/ep-abcdefghij/v1"}`
+	if string(b) != want {
+		t.Errorf("summary = %s\nwant      %s", b, want)
+	}
+}
+
 func TestCreateInferenceRequestNilDefaults(t *testing.T) {
 	var r CreateInferenceRequest
 	if err := json.Unmarshal([]byte(`{"clusterId":"c-abcdefghij","name":"x","runtime":"mock","model":"m"}`), &r); err != nil {

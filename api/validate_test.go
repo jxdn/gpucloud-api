@@ -264,7 +264,10 @@ func TestRoleValid(t *testing.T) {
 			t.Errorf("%q should be valid", r)
 		}
 	}
-	for _, r := range []Role{"", "Admin", "root", "admins", " viewer"} {
+	if len(Roles) != 4 || !RoleUser.Valid() {
+		t.Errorf("Roles = %v, want admin, operator, user, viewer", Roles)
+	}
+	for _, r := range []Role{"", "Admin", "root", "admins", " viewer", "User", "users"} {
 		if r.Valid() {
 			t.Errorf("%q should be invalid", r)
 		}
@@ -336,6 +339,7 @@ func TestCreateUserRequestValidate(t *testing.T) {
 		{"username too long", func(r *CreateUserRequest) { r.Username = strings.Repeat("a", 65) }, []string{"username"}},
 		{"role empty", func(r *CreateUserRequest) { r.Role = "" }, []string{"role"}},
 		{"role unknown", func(r *CreateUserRequest) { r.Role = "superuser" }, []string{"role"}},
+		{"role user", func(r *CreateUserRequest) { r.Role = RoleUser }, nil},
 		{"displayName max", func(r *CreateUserRequest) { r.DisplayName = strings.Repeat("d", 128) }, nil},
 		{"displayName too long", func(r *CreateUserRequest) { r.DisplayName = strings.Repeat("d", 129) }, []string{"displayName"}},
 		{"displayName control char", func(r *CreateUserRequest) { r.DisplayName = "a\nb" }, []string{"displayName"}},
@@ -371,6 +375,7 @@ func TestUpdateUserRequestValidate(t *testing.T) {
 		wantFields []string
 	}{
 		{"role only", UpdateUserRequest{Role: rolep(RoleViewer)}, nil},
+		{"role user", UpdateUserRequest{Role: rolep(RoleUser)}, nil},
 		{"disabled only", UpdateUserRequest{Disabled: boolp(true)}, nil},
 		{"enable", UpdateUserRequest{Disabled: boolp(false)}, nil},
 		{"both", UpdateUserRequest{Role: rolep(RoleAdmin), Disabled: boolp(false)}, nil},

@@ -317,7 +317,7 @@ func (r CreateTokenWithPasswordRequest) Validate() error {
 
 func validateRole(v *ValidationError, r Role) {
 	if !r.Valid() {
-		v.add("role", "must be one of admin, operator, viewer")
+		v.add("role", "must be one of admin, operator, user, viewer")
 	}
 }
 

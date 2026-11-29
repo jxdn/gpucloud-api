@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## v0.8.0
+
+- P1-0, the `user` role (doc 10 §2, spec 13 §1.1): the end user, who runs the platform's apps
+  (GPU pod templates) and calls models but sees no infrastructure.
+  - `RoleUser = "user"`, in `Roles` (now admin, operator, user, viewer: not a strict ladder, as
+    a user sees less than a viewer) and `Role.Valid`, so create and update user accept it.
+  - `KubeGroupForRole` returns `""` (no group) for `user`, and now also for unknown roles
+    (before: viewers). The hub refuses `/k8s/*` without a group; the install manifest binds no
+    group for users. `KubeGroups()` is unchanged.
+  - `CodeNoKubeAccess` (`no_kube_access`): the 403 of `/k8s/*` for a role without kubectl.
+  - `InferenceEndpointSummary` (`id`, `name`, `model`, `phase`, `url`) and
+    `InferenceEndpoint.Summary()`: what `GET /api/v1/inference` and `/api/v1/inference/{id}`
+    return to a user.
+
 ## v0.7.0
 
 - Token metering through the LiteLLM add-on (spec 12 §4). New file `api/usage.go`:
