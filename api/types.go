@@ -136,7 +136,8 @@ type Event struct {
 	ID         int64     `json:"id"`
 	ClusterID  string    `json:"clusterId,omitempty"`
 	EndpointID string    `json:"endpointId,omitempty"`
-	Type       string    `json:"type"` // see spec 09 §6.4 and doc 10 §14
+	PodID      string    `json:"podId,omitempty"` // GPU pod events (spec 13 §5.5)
+	Type       string    `json:"type"`            // see spec 09 §6.4 and doc 10 §14
 	Message    string    `json:"message"`
 	Actor      string    `json:"actor,omitempty"` // "local:admin", "agent:c-...", "system" (doc 10 §14)
 	IP         string    `json:"ip,omitempty"`    // client IP of the request that caused the event
@@ -349,6 +350,10 @@ const (
 	CodeConflict            = "conflict"
 	CodeClusterNotConnected = "cluster_not_connected"
 	CodeEndpointNotReady    = "endpoint_not_ready" // 503 from /ep/{id}/*: the endpoint's phase is not Ready (spec 09 §7.4)
+
+	// GPU pods (spec 13 §5.5).
+	CodePodNotRunning   = "pod_not_running"   // 409: exec, logs or port-forward on a pod that isn't running (logs: or failed)
+	CodeTooManySessions = "too_many_sessions" // 429, with Retry-After: the hub's pod terminal limit is reached
 
 	// Auth (doc 10).
 	CodeUnauthenticated        = "unauthenticated"          // 401: no valid session or token (§8)

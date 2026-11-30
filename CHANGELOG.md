@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v0.10.0
+
+- P1-3/P1-4, the hub's GPU pod API. No new dependencies.
+  - `Event.PodID` (`podId`, `omitempty`): the pod an event is about. Old clients ignore it.
+  - `CodePodNotRunning` (`pod_not_running`): the 409 of exec, logs and port-forward on a pod
+    that isn't running (logs also accept a failed pod). `CodeTooManySessions`
+    (`too_many_sessions`): the 429 of the pod terminal at the hub's session limit, with Retry-After.
+  - `PodEvent` and `PodEventList` (`items`, `kubernetesEvents`): the answer of
+    `GET /api/v1/pods/{id}/events`, with `PodEventSource*` and `KubernetesEvents*` constants.
+
 ## v0.9.0
 
 - P1-1, GPU pod types and validation (spec 13 §1.2, §3, §4, §5.1). No new dependencies.

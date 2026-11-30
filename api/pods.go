@@ -345,3 +345,37 @@ type ClusterPodSettings struct {
 	HTTPSProxy          string   `json:"httpsProxy,omitempty"`
 	NoProxy             string   `json:"noProxy,omitempty"`
 }
+
+// ---------- Pod events (spec 13 §5.5) ----------
+
+// Sources of a PodEvent.
+const (
+	PodEventSourceHub        = "hub"
+	PodEventSourceKubernetes = "kubernetes"
+)
+
+// Values of PodEventList.KubernetesEvents.
+const (
+	KubernetesEventsAvailable   = "available"
+	KubernetesEventsUnavailable = "unavailable" // the cluster isn't connected or didn't answer
+)
+
+// PodEvent is one row of GET /api/v1/pods/{id}/events: a hub event of the
+// pod, or a Kubernetes event of its pod or PVC.
+type PodEvent struct {
+	Source  string    `json:"source"` // PodEventSourceHub or PodEventSourceKubernetes
+	Time    time.Time `json:"time"`
+	Type    string    `json:"type"`             // hub: pod.created, ...; kubernetes: Normal or Warning
+	Reason  string    `json:"reason,omitempty"` // kubernetes: Scheduled, Pulling, FailedMount, ...
+	Message string    `json:"message"`
+	Actor   string    `json:"actor,omitempty"`  // hub events
+	Object  string    `json:"object,omitempty"` // kubernetes: Pod/<name> or PersistentVolumeClaim/<name>
+	Count   int       `json:"count,omitempty"`  // kubernetes: how many times it happened
+}
+
+// PodEventList is the answer of GET /api/v1/pods/{id}/events: newest first,
+// at most 200. With KubernetesEvents "unavailable", Items are hub events only.
+type PodEventList struct {
+	Items            []PodEvent `json:"items"`
+	KubernetesEvents string     `json:"kubernetesEvents"`
+}

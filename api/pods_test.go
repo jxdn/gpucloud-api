@@ -140,3 +140,28 @@ func TestCreatePodRequestJSON(t *testing.T) {
 	roundTrip(t, ClusterPodSettings{MaxDiskGiB: 200, PodEgressAllowCIDRs: []string{"10.0.0.0/8"}},
 		`{"maxDiskGiB":200,"podEgressAllowCidrs":["10.0.0.0/8"]}`)
 }
+
+func TestPodEventListJSON(t *testing.T) {
+	at := time.Date(2026, 11, 30, 10, 0, 5, 0, time.UTC)
+	roundTrip(t, PodEventList{
+		Items: []PodEvent{
+			{Source: PodEventSourceHub, Time: at, Type: "pod.created", Message: "created", Actor: "local:alice"},
+			{Source: PodEventSourceKubernetes, Time: at, Type: "Normal", Reason: "Pulling", Message: "m", Object: "Pod/p-0", Count: 2},
+		},
+		KubernetesEvents: KubernetesEventsAvailable,
+	}, `{"items":[{"source":"hub","time":"2026-11-30T10:00:05Z","type":"pod.created","message":"created","actor":"local:alice"},`+
+		`{"source":"kubernetes","time":"2026-11-30T10:00:05Z","type":"Normal","reason":"Pulling","message":"m","object":"Pod/p-0","count":2}],"kubernetesEvents":"available"}`)
+	roundTrip(t, PodEventList{Items: []PodEvent{}, KubernetesEvents: KubernetesEventsUnavailable},
+		`{"items":[],"kubernetesEvents":"unavailable"}`)
+}
+
+func TestEventPodID(t *testing.T) {
+	at := time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
+	roundTrip(t, Event{ID: 1, ClusterID: "c-1", PodID: "pod-1", Type: "pod.created", Message: "m", CreatedAt: at},
+		`{"id":1,"clusterId":"c-1","podId":"pod-1","type":"pod.created","message":"m","createdAt":"2026-11-30T10:00:00Z"}`)
+	roundTrip(t, Event{ID: 2, Type: "cluster.created", Message: "m", CreatedAt: at},
+		`{"id":2,"type":"cluster.created","message":"m","createdAt":"2026-11-30T10:00:00Z"}`)
+	if CodePodNotRunning != "pod_not_running" || CodeTooManySessions != "too_many_sessions" {
+		t.Fatal("pod error codes changed: hubctl and the portal match on these strings")
+	}
+}
