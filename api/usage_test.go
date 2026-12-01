@@ -216,7 +216,22 @@ func TestSystemStatusJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"litellm":{"enabled":true,"healthy":false}}`; string(b) != want {
+	if want := `{"litellm":{"enabled":true,"healthy":false},"pods":{"linksEnabled":false,"sshEnabled":false}}`; string(b) != want {
 		t.Errorf("JSON = %s, want %s", b, want)
+	}
+	in := SystemStatus{Pods: PodsStatus{LinksEnabled: true, LinksBaseURL: "https://hub.example:8444", SSHEnabled: true}}
+	b, err = json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"pods":{"linksEnabled":true,"linksBaseUrl":"https://hub.example:8444","sshEnabled":true}`; !strings.Contains(string(b), want) {
+		t.Errorf("JSON = %s, want it to contain %s", b, want)
+	}
+	var out SystemStatus
+	if err := json.Unmarshal(b, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out != in {
+		t.Errorf("round trip = %+v, want %+v", out, in)
 	}
 }

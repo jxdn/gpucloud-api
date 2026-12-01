@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.15.0
+
+- P2-8, pod access (spec 13 §10.5): `SystemStatus.Pods` (`PodsStatus{LinksEnabled, LinksBaseURL,
+  SSHEnabled}`), so clients can hide browser-link and SSH UI the hub does not offer.
+
 ## v0.14.0
 
 - P2-3, SSH (spec 13 §10.4): `PodTemplate.User` (the SSH login name; "" = unknown) and

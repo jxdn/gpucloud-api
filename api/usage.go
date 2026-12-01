@@ -253,6 +253,15 @@ func ceilDay(t time.Time) time.Time {
 // hub has and whether they work (spec 12 §2, §5).
 type SystemStatus struct {
 	LiteLLM LiteLLMStatus `json:"litellm"`
+	Pods    PodsStatus    `json:"pods"`
+}
+
+// PodsStatus is which pod access features the hub has (spec 13 §10.5), so
+// clients can hide what is off instead of waiting for an error.
+type PodsStatus struct {
+	LinksEnabled bool   `json:"linksEnabled"`           // HUB_PODS_PUBLIC_URL is set: browser links work
+	LinksBaseURL string `json:"linksBaseUrl,omitempty"` // that URL, when set
+	SSHEnabled   bool   `json:"sshEnabled"`             // HUB_POD_TOOLS_IMAGE is set: pods run an SSH server on SSHPort
 }
 
 // LiteLLMStatus is the state of the LiteLLM metering add-on (spec 12).
