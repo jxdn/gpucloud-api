@@ -193,6 +193,7 @@ type Pod struct {
 	ScheduledAt  *time.Time        `json:"scheduledAt,omitempty"`
 	RunningAt    *time.Time        `json:"runningAt,omitempty"`
 	JupyterToken string            `json:"jupyterToken,omitempty"` // in owner and admin responses only
+	CostMicros   int64             `json:"costMicros"`             // GPU + disk cost so far (spec 13 §10.1)
 	CreatedAt    time.Time         `json:"createdAt"`
 	UpdatedAt    time.Time         `json:"updatedAt"`
 }
@@ -223,6 +224,9 @@ type GPUOffer struct {
 	StorageClass      string   `json:"storageClass,omitempty"`
 	DiskNodeLocal     bool     `json:"diskNodeLocal,omitempty"`     // the disk stays on the node the pod first ran on
 	UnavailableReason string   `json:"unavailableReason,omitempty"` // e.g. "no StorageClass", "agent needs re-install"
+	// PricePerHourMicros is the price of one GPU-hour of the model now
+	// (spec 13 §10.1); nil when no price is set.
+	PricePerHourMicros *int64 `json:"pricePerHourMicros,omitempty"`
 }
 
 // Offer sorts (OfferQuery.Sort).

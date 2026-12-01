@@ -41,14 +41,14 @@ func TestPodJSON(t *testing.T) {
 		`"name":"train","template":"jupyter-pytorch","image":"quay.io/jupyter/pytorch-notebook:cuda12@`+digest+`",`+
 		`"model":"H100","gpuProduct":"NVIDIA-H100-80GB-HBM3","gpus":2,"diskGiB":100,"cpu":"16","memory":"128Gi",`+
 		`"env":{"A":"b"},"ports":[{"port":8888,"name":"jupyter"}],"desired":"running","phase":"Running","node":"gpu-1",`+
-		`"gpuSeconds":360,"runningAt":"2026-11-30T09:03:00Z","jupyterToken":"tok",`+
+		`"gpuSeconds":360,"runningAt":"2026-11-30T09:03:00Z","jupyterToken":"tok","costMicros":0,`+
 		`"createdAt":"2026-11-30T09:00:00Z","updatedAt":"2026-11-30T09:03:00Z"}`)
 
 	// A minimal pod leaves out the optional fields.
 	roundTrip(t, Pod{ID: "pod-k3jax2m4pq", Desired: PodDesiredStopped, Phase: PodStopped, CreatedAt: created, UpdatedAt: created},
 		`{"id":"pod-k3jax2m4pq","ownerId":"","ownerName":"","clusterId":"","clusterName":"","name":"","template":"","image":"",`+
 			`"model":"","gpuProduct":"","gpus":0,"diskGiB":0,"cpu":"","memory":"","desired":"stopped","phase":"Stopped",`+
-			`"gpuSeconds":0,"createdAt":"2026-11-30T09:00:00Z","updatedAt":"2026-11-30T09:00:00Z"}`)
+			`"gpuSeconds":0,"costMicros":0,"createdAt":"2026-11-30T09:00:00Z","updatedAt":"2026-11-30T09:00:00Z"}`)
 }
 
 func TestGPUOfferJSON(t *testing.T) {

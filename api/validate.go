@@ -287,8 +287,11 @@ func (r CreateUserRequest) Validate() error {
 // and "role is rejected for non-local users" are checked by the hub.
 func (r UpdateUserRequest) Validate() error {
 	var v ValidationError
-	if r.Role == nil && r.Disabled == nil {
-		v.add("role", "nothing to update: set role and/or disabled")
+	if r.Role == nil && r.Disabled == nil && r.BillingCode == nil {
+		v.add("role", "nothing to update: set role, disabled and/or billingCode")
+	}
+	if r.BillingCode != nil && !ValidBillingCode(*r.BillingCode) {
+		v.add("billingCode", "must be at most %d printable ASCII characters", MaxBillingCodeLen)
 	}
 	if r.Role != nil {
 		validateRole(&v, *r.Role)

@@ -240,6 +240,7 @@ type User struct {
 	Role               Role       `json:"role"`
 	MustChangePassword bool       `json:"mustChangePassword"`
 	Disabled           bool       `json:"disabled"`
+	BillingCode        string     `json:"billingCode,omitempty"` // optional, set by admins (spec 13 §10.1)
 	LastLoginAt        *time.Time `json:"lastLoginAt,omitempty"`
 	CreatedAt          time.Time  `json:"createdAt"`
 }
@@ -326,8 +327,9 @@ type CreateUserResponse struct {
 
 // UpdateUserRequest is the body of PATCH /api/v1/users/{id}. Nil fields are left unchanged.
 type UpdateUserRequest struct {
-	Role     *Role `json:"role,omitempty"` // rejected for non-local users
-	Disabled *bool `json:"disabled,omitempty"`
+	Role        *Role   `json:"role,omitempty"` // rejected for non-local users
+	Disabled    *bool   `json:"disabled,omitempty"`
+	BillingCode *string `json:"billingCode,omitempty"` // "" clears it
 }
 
 // ResetPasswordResponse is the body of POST /api/v1/users/{id}/reset-password.

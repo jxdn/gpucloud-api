@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## v0.11.0
+
+- P2-1, billing v1: GPU and disk (spec 13 §10.1). No new dependencies.
+  - `api/billing.go`: `PriceKind` (`gpu`, `disk`), `BillingPrice`, `SetPriceRequest` (+
+    `Validate(now)`), `BillingPricesResponse` (`current`, `upcoming`, admin-only `history`),
+    `BillingGroupBy` (day, month, user, model, cluster, pod), `BillingUsageQuery` with
+    `ParseBillingUsageQuery(values, now, loc)` and `Values`, `BillingUsageRow`,
+    `BillingUsageResponse`, `StatementLine`, `Statement`; constants `MicrosPerUnit`,
+    `MicrosPerCent`, `DiskMonthHours` (730), `EventBillingPriceChanged`.
+  - Money helpers: `ParseMoneyMicros` (exact decimal parse), `FormatMicros`, `FormatCents`,
+    `RoundMicrosToCents` (half up); `ValidBillingCode` (≤ 64 printable ASCII).
+  - `User.BillingCode` and `UpdateUserRequest.BillingCode` (validated). `GPUOffer.PricePerHourMicros`
+    (nil: no price) and `Pod.CostMicros` (GPU + disk so far).
+
 ## v0.10.0
 
 - P1-3/P1-4, the hub's GPU pod API. No new dependencies.
