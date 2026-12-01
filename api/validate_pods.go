@@ -158,6 +158,9 @@ func validatePodPorts(v *ValidationError, ports []PodPort) {
 		if p.Protocol != "" && p.Protocol != "TCP" {
 			v.add(f+".protocol", "must be TCP")
 		}
+		if p.PathMode != "" && p.PathMode != PathStrip && p.PathMode != PathKeep {
+			v.add(f+".pathMode", `must be "strip" or "keep"`)
+		}
 	}
 }
 

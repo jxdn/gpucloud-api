@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v0.12.0
+
+- P2-2, browser links (spec 13 §10.2): `PodPort.PathMode` (`strip`, the default, or `keep`;
+  validated), `PathStrip` / `PathKeep`, `CreatePodLinkRequest{Port}` with `Validate`,
+  `PodLink{URL, ExpiresAt}`, `PodLinkTicketTTL` (60 s) and `CodeLinksDisabled`
+  (`links_disabled`).
+
 ## v0.11.0
 
 - P2-1, billing v1: GPU and disk (spec 13 §10.1). No new dependencies.

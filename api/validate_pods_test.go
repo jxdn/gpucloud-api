@@ -172,6 +172,9 @@ func TestCreatePodRequestValidate(t *testing.T) {
 		{"port protocol UDP", pytorchTemplate(), false, func(r *CreatePodRequest) {
 			r.Ports = []PodPort{{Port: 53, Protocol: "UDP"}}
 		}, []string{"ports[0].protocol"}},
+		{"port path mode", pytorchTemplate(), false, func(r *CreatePodRequest) {
+			r.Ports = []PodPort{{Port: 80, PathMode: PathKeep}, {Port: 81, PathMode: PathStrip}, {Port: 82, PathMode: "rewrite"}}
+		}, []string{"ports[2].pathMode"}},
 		{"too many command items", pytorchTemplate(), false, func(r *CreatePodRequest) {
 			r.Command = make([]string, MaxPodArgs+1)
 		}, []string{"command"}},

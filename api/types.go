@@ -356,6 +356,7 @@ const (
 	// GPU pods (spec 13 §5.5).
 	CodePodNotRunning   = "pod_not_running"   // 409: exec, logs or port-forward on a pod that isn't running (logs: or failed)
 	CodeTooManySessions = "too_many_sessions" // 429, with Retry-After: the hub's pod terminal limit is reached
+	CodeLinksDisabled   = "links_disabled"    // 404: browser links are off (no HUB_PODS_PUBLIC_URL)
 
 	// Auth (doc 10).
 	CodeUnauthenticated        = "unauthenticated"          // 401: no valid session or token (§8)

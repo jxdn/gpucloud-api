@@ -114,6 +114,42 @@ type PodPort struct {
 	Port     int    `json:"port"`
 	Name     string `json:"name,omitempty"`     // DNS label of at most 15 characters with a letter (the Kubernetes port name rule); "" = "p<port>"
 	Protocol string `json:"protocol,omitempty"` // "TCP" only in P1; "" = TCP
+	// PathMode is how a browser link's path reaches the app (spec 13 §10.2):
+	// PathStrip ("" too) sends what follows /p/<podId>/<port>/; PathKeep
+	// sends the whole p/<podId>/<port>/... path, for apps with a base path.
+	PathMode string `json:"pathMode,omitempty"`
+}
+
+// PodPort path modes (spec 13 §10.2).
+const (
+	PathStrip = "strip"
+	PathKeep  = "keep"
+)
+
+// CreatePodLinkRequest is the body of POST /api/v1/pods/{id}/links: a
+// browser link to one of the pod's declared ports (owner only).
+type CreatePodLinkRequest struct {
+	Port int `json:"port"`
+}
+
+// PodLinkTicketTTL is how long a link's one-time ticket is valid.
+const PodLinkTicketTTL = 60 * time.Second
+
+// PodLink is a one-time browser link on the hub's pods origin
+// (https://<host>:8444/p/<podId>/<port>/_hub/auth?ticket=...). Opening it
+// sets a 12-hour cookie for that pod and port and redirects to the app.
+type PodLink struct {
+	URL       string    `json:"url"`
+	ExpiresAt time.Time `json:"expiresAt"` // the ticket's; open it before then
+}
+
+// Validate checks the port number; the hub checks it is declared.
+func (r CreatePodLinkRequest) Validate() error {
+	var v ValidationError
+	if r.Port < 1 || r.Port > 65535 {
+		v.add("port", "must be between 1 and 65535")
+	}
+	return v.result()
 }
 
 // PodTemplate is an app users create pods from (spec 13 §5.4): an image

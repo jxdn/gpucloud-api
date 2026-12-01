@@ -165,3 +165,21 @@ func TestEventPodID(t *testing.T) {
 		t.Fatal("pod error codes changed: hubctl and the portal match on these strings")
 	}
 }
+
+func TestPodLinkTypes(t *testing.T) {
+	if CodeLinksDisabled != "links_disabled" || PodLinkTicketTTL != time.Minute {
+		t.Fatal("constants changed")
+	}
+	if (CreatePodLinkRequest{Port: 8888}).Validate() != nil {
+		t.Error("8888 rejected")
+	}
+	for _, p := range []int{0, -1, 65536} {
+		if (CreatePodLinkRequest{Port: p}).Validate() == nil {
+			t.Errorf("port %d accepted", p)
+		}
+	}
+	b, err := json.Marshal(PodPort{Port: 8888, PathMode: PathKeep})
+	if err != nil || string(b) != `{"port":8888,"pathMode":"keep"}` {
+		t.Errorf("PodPort JSON = %s %v", b, err)
+	}
+}
