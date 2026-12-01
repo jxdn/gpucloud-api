@@ -157,6 +157,7 @@ func TestCreatePodRequestValidate(t *testing.T) {
 		{"too many ports", pytorchTemplate(), false, func(r *CreatePodRequest) { r.Ports = manyPorts }, []string{"ports"}},
 		{"port 0", pytorchTemplate(), false, func(r *CreatePodRequest) { r.Ports = []PodPort{{Port: 0}} }, []string{"ports[0].port"}},
 		{"port 65536", pytorchTemplate(), false, func(r *CreatePodRequest) { r.Ports = []PodPort{{Port: 65536}} }, []string{"ports[0].port"}},
+		{"ssh port reserved", pytorchTemplate(), false, func(r *CreatePodRequest) { r.Ports = []PodPort{{Port: 8080}, {Port: SSHPort}} }, []string{"ports[1].port"}},
 		{"duplicate port", pytorchTemplate(), false, func(r *CreatePodRequest) {
 			r.Ports = []PodPort{{Port: 8888}, {Port: 8888}}
 		}, []string{"ports[1].port"}},

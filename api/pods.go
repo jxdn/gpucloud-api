@@ -126,6 +126,11 @@ const (
 	PathKeep  = "keep"
 )
 
+// SSHPort is the in-pod port the hub's SSH server (dropbear, from the pod
+// tools image) listens on (spec 13 §10.4). It is reserved: a pod cannot
+// declare it.
+const SSHPort = 2222
+
 // CreatePodLinkRequest is the body of POST /api/v1/pods/{id}/links: a
 // browser link to one of the pod's declared ports (owner only).
 type CreatePodLinkRequest struct {
@@ -173,6 +178,10 @@ type PodTemplate struct {
 	Jupyter          bool              `json:"jupyter,omitempty"`          // the hub generates a Jupyter token for it
 	Custom           bool              `json:"custom,omitempty"`           // the "custom image" pseudo-template (spec 13 D3)
 	Hidden           bool              `json:"hidden,omitempty"`           // not listed, e.g. mock
+	// User is the login name for SSH (spec 13 §10.4), the image's default
+	// user: e.g. "jovyan" or "root". "" = unknown (custom images); hubctl
+	// then needs --user.
+	User string `json:"user,omitempty"`
 }
 
 // CreatePodRequest is the body of POST /api/v1/pods (spec 13 §5.5).

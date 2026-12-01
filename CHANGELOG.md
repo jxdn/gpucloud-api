@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.14.0
+
+- P2-3, SSH (spec 13 §10.4): `PodTemplate.User` (the SSH login name; "" = unknown) and
+  `SSHPort` (2222). A pod may not declare port 2222 ("reserved for SSH").
+
 ## v0.13.0
 
 - External endpoints (spec 12 §8): `ExternalEndpoint`, `ExternalEndpointSummary`,

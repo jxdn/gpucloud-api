@@ -142,6 +142,8 @@ func validatePodPorts(v *ValidationError, ports []PodPort) {
 		switch {
 		case p.Port < 1 || p.Port > 65535:
 			v.add(f+".port", "must be between 1 and 65535")
+		case p.Port == SSHPort:
+			v.add(f+".port", "port %d is reserved for SSH", SSHPort)
 		case seen[p.Port]:
 			v.add(f+".port", "duplicate port %d", p.Port)
 		}

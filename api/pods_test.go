@@ -72,10 +72,10 @@ func TestPodTemplateJSON(t *testing.T) {
 	roundTrip(t, PodTemplate{
 		ID: "jupyter-pytorch", DisplayName: "Jupyter + PyTorch", Description: "d", Image: "img@" + digest,
 		MinCUDA: CUDAVersion{12, 8}, DefaultDiskGiB: 50, MinDiskGiB: 20, Ports: []PodPort{{Port: 8888, Name: "jupyter"}},
-		FSGroup: &fs, Jupyter: true,
+		FSGroup: &fs, Jupyter: true, User: "jovyan",
 	}, `{"id":"jupyter-pytorch","displayName":"Jupyter + PyTorch","description":"d","image":"img@`+digest+`",`+
 		`"minCuda":{"major":12,"minor":8},"defaultDiskGiB":50,"minDiskGiB":20,"ports":[{"port":8888,"name":"jupyter"}],`+
-		`"fsGroup":100,"jupyter":true}`)
+		`"fsGroup":100,"jupyter":true,"user":"jovyan"}`)
 }
 
 func TestAgentStatusJSONPods(t *testing.T) {
