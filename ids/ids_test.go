@@ -65,6 +65,14 @@ func TestIDShape(t *testing.T) {
 			t.Errorf("IsUserID(%q) = %v, want %v", in, got, want)
 		}
 	}
+	for in, want := range map[string]bool{"ext-k3jax2m4pq": true, "ep-k3jax2m4pq": false, "ext-k3jax2m4p": false} {
+		if got := IsExternalEndpointID(in); got != want {
+			t.Errorf("IsExternalEndpointID(%q) = %v, want %v", in, got, want)
+		}
+	}
+	if id := NewExternalEndpointID(); !IsExternalEndpointID(id) {
+		t.Errorf("NewExternalEndpointID() = %q", id)
+	}
 	for in, want := range map[string]bool{"t-k3jax2m4pq": true, "u-k3jax2m4pq": false, "hub_pat_k3jax2m4pq": false} {
 		if got := IsAPITokenID(in); got != want {
 			t.Errorf("IsAPITokenID(%q) = %v, want %v", in, got, want)

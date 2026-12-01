@@ -20,6 +20,7 @@ const (
 	PrefixUser     = "u-"   // doc 10 §10
 	PrefixAPIToken = "t-"   // doc 10 §10; the ID of an API token row, not its secret
 	PrefixPod      = "pod-" // spec 13 §3.1; also the StatefulSet's name, as is
+	PrefixExternal = "ext-" // spec 12 §8: an external (OpenAI-compatible) endpoint
 )
 
 // PodNamespacePrefix starts every per-user pods namespace (spec 13 D1).
@@ -42,6 +43,9 @@ func NewClusterID() string { return newID(PrefixCluster) }
 
 // NewEndpointID returns a new inference endpoint ID, "ep-" + 10 base32 characters.
 func NewEndpointID() string { return newID(PrefixEndpoint) }
+
+// NewExternalEndpointID returns a new external endpoint ID, "ext-" + 10 base32 characters.
+func NewExternalEndpointID() string { return newID(PrefixExternal) }
 
 // NewUserID returns a new user ID, "u-" + 10 base32 characters.
 func NewUserID() string { return newID(PrefixUser) }
@@ -66,6 +70,9 @@ func IsAPITokenID(s string) bool { return hasShape(s, PrefixAPIToken) }
 
 // IsPodID reports whether s has the shape of a GPU pod ID.
 func IsPodID(s string) bool { return hasShape(s, PrefixPod) }
+
+// IsExternalEndpointID reports whether s has the shape of an external endpoint ID.
+func IsExternalEndpointID(s string) bool { return hasShape(s, PrefixExternal) }
 
 // PodNamespace returns the namespace of a user's GPU pods on every cluster:
 // "hub-" + the user ID, e.g. "hub-u-abcdefghij" (spec 13 §3.1, D1). It

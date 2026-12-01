@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v0.13.0
+
+- External endpoints (spec 12 §8): `ExternalEndpoint`, `ExternalEndpointSummary`,
+  `CreateExternalEndpointRequest` with `Validate`, `ExternalHealth`, `CheckUpstreamURL` and
+  `BlockedUpstreamIP` (SSRF guard), `MaxUpstreamURLLen`, `MaxAPIKeyLen`; ids `PrefixExternal`
+  (`ext-`), `NewExternalEndpointID`, `IsExternalEndpointID`.
+
 ## v0.12.0
 
 - P2-2, browser links (spec 13 §10.2): `PodPort.PathMode` (`strip`, the default, or `keep`;
