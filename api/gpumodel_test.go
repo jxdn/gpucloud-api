@@ -31,6 +31,16 @@ func TestModelForProduct(t *testing.T) {
 		{"-H100", "", "", false}, // the first token is empty, not H100
 		{"NVIDIA--H100", "", "", false},
 
+		{"NVIDIA-RTX-A6000", GPUModelRTXA6000, "", true},
+		{"NVIDIA-RTX-A6000-SHARED", GPUModelRTXA6000, "", true},
+		{"NVIDIA-RTX-6000-Ada-Generation", GPUModelRTX6000Ada, "", true},
+		{"nvidia-rtx-6000-ada-generation", GPUModelRTX6000Ada, "", true},
+		{"NVIDIA-RTX-PRO-6000-Blackwell-Server-Edition", GPUModelRTXPRO6000, "Blackwell Server Edition", true},
+		{"NVIDIA-RTX-PRO-6000-Blackwell-Workstation-Edition", GPUModelRTXPRO6000, "Blackwell Workstation Edition", true},
+		{"NVIDIA-RTX-PRO-6000-Blackwell-Max-Q-Workstation-Edition", GPUModelRTXPRO6000, "Blackwell Max Q Workstation Edition", true},
+		{"Quadro-RTX-6000", "", "", false}, // Turing, not offered
+		{"NVIDIA-RTX-A5000", "", "", false},
+		{"NVIDIA-RTX-4000-Ada-Generation", "", "", false},
 		{"NVIDIA-RTX-A4000", "", "", false},
 		{"NVIDIA-GH200-480GB", "", "", false},
 		{"NVIDIA-H100-80GB-HBM3-MIG-1g.10gb", "", "", false},
@@ -53,7 +63,8 @@ func TestModelForProduct(t *testing.T) {
 }
 
 func TestOfferedGPUModels(t *testing.T) {
-	want := []GPUModel{GPUModelA40, GPUModelH100, GPUModelH200, GPUModelB200}
+	want := []GPUModel{GPUModelA40, GPUModelH100, GPUModelH200, GPUModelB200,
+		GPUModelRTXA6000, GPUModelRTX6000Ada, GPUModelRTXPRO6000}
 	got := OfferedGPUModels()
 	if !slices.Equal(got, want) {
 		t.Fatalf("OfferedGPUModels() = %v", got)
@@ -77,6 +88,7 @@ func TestOfferedGPUModels(t *testing.T) {
 func TestModelMinCUDA(t *testing.T) {
 	for m, want := range map[GPUModel]CUDAVersion{
 		GPUModelA40: {12, 4}, GPUModelH100: {12, 4}, GPUModelH200: {12, 4}, GPUModelB200: {12, 8}, "A100": {},
+		GPUModelRTXA6000: {12, 4}, GPUModelRTX6000Ada: {12, 4}, GPUModelRTXPRO6000: {12, 8},
 	} {
 		maj, min := ModelMinCUDA(m)
 		if (CUDAVersion{maj, min}) != want {

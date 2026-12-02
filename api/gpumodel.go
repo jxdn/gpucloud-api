@@ -16,18 +16,25 @@ const (
 	GPUModelH100 GPUModel = "H100"
 	GPUModelH200 GPUModel = "H200"
 	GPUModelB200 GPUModel = "B200"
+	// The RTX 6000 family (workstation/server cards; one model per
+	// generation, since memory and CUDA needs differ).
+	GPUModelRTXA6000   GPUModel = "RTXA6000"   // RTX A6000, Ampere, 48 GB: NVIDIA-RTX-A6000
+	GPUModelRTX6000Ada GPUModel = "RTX6000Ada" // RTX 6000 Ada Generation, 48 GB: NVIDIA-RTX-6000-Ada-Generation
+	GPUModelRTXPRO6000 GPUModel = "RTXPRO6000" // RTX PRO 6000 Blackwell, 96 GB: NVIDIA-RTX-PRO-6000-Blackwell-*
 )
 
 // OfferedGPUModels returns the offered models, in the order offers list them.
 // The slice is a fresh copy.
 func OfferedGPUModels() []GPUModel {
-	return []GPUModel{GPUModelA40, GPUModelH100, GPUModelH200, GPUModelB200}
+	return []GPUModel{GPUModelA40, GPUModelH100, GPUModelH200, GPUModelB200,
+		GPUModelRTXA6000, GPUModelRTX6000Ada, GPUModelRTXPRO6000}
 }
 
 // Valid reports whether m is an offered model (exact, as the API spells it).
 func (m GPUModel) Valid() bool {
 	switch m {
-	case GPUModelA40, GPUModelH100, GPUModelH200, GPUModelB200:
+	case GPUModelA40, GPUModelH100, GPUModelH200, GPUModelB200,
+		GPUModelRTXA6000, GPUModelRTX6000Ada, GPUModelRTXPRO6000:
 		return true
 	}
 	return false
@@ -35,13 +42,13 @@ func (m GPUModel) Valid() bool {
 
 // ModelMinCUDA is the lowest CUDA version (the most the node's driver
 // supports) a node of model m needs to be offered (spec 13 §1.2): 12.8 for
-// B200 (Blackwell), 12.4 for the others; 0.0 for a model not offered.
+// Blackwell (B200, RTX PRO 6000), 12.4 for the others; 0.0 for a model not offered.
 // CUDAVersion{major, minor} compares it with AtLeast.
 func ModelMinCUDA(m GPUModel) (major, minor int) {
 	switch m {
-	case GPUModelB200:
+	case GPUModelB200, GPUModelRTXPRO6000:
 		return 12, 8
-	case GPUModelA40, GPUModelH100, GPUModelH200:
+	case GPUModelA40, GPUModelH100, GPUModelH200, GPUModelRTXA6000, GPUModelRTX6000Ada:
 		return 12, 4
 	}
 	return 0, 0
@@ -64,12 +71,44 @@ func ModelForProduct(product string) (m GPUModel, variant string, ok bool) {
 	if strings.Contains(strings.ToUpper(p), "-MIG-") {
 		return "", "", false
 	}
+	if m, variant, ok := rtx6000ForProduct(p); ok {
+		return m, variant, true
+	}
 	first, rest, _ := strings.Cut(p, "-")
 	for _, model := range OfferedGPUModels() {
 		if strings.EqualFold(first, string(model)) {
 			// Empty tokens ("H100--PCIe") don't add spaces to the variant.
 			return model, strings.Join(strings.FieldsFunc(rest, func(r rune) bool { return r == '-' }), " "), true
 		}
+	}
+	return "", "", false
+}
+
+// rtx6000ForProduct matches the RTX 6000 family, whose product names start
+// with "RTX" (p has no "NVIDIA-" or "-SHARED"): RTX-A6000, RTX-6000-Ada-Generation
+// and RTX-PRO-6000-Blackwell-*. Other RTX cards (RTX-A4000, ...) don't match.
+func rtx6000ForProduct(p string) (GPUModel, string, bool) {
+	if p == "" || p[0] == '-' {
+		return "", "", false
+	}
+	toks := strings.FieldsFunc(p, func(r rune) bool { return r == '-' })
+	is := func(i int, w string) bool { return len(toks) > i && strings.EqualFold(toks[i], w) }
+	rest := func(i int) string {
+		if i >= len(toks) {
+			return ""
+		}
+		return strings.Join(toks[i:], " ")
+	}
+	switch {
+	case is(0, "RTX") && is(1, "PRO") && is(2, "6000"):
+		return GPUModelRTXPRO6000, rest(3), true
+	case is(0, "RTX") && is(1, "6000") && is(2, "Ada"):
+		if is(3, "Generation") {
+			return GPUModelRTX6000Ada, rest(4), true
+		}
+		return GPUModelRTX6000Ada, rest(3), true
+	case is(0, "RTX") && is(1, "A6000"):
+		return GPUModelRTXA6000, rest(2), true
 	}
 	return "", "", false
 }

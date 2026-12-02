@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.17.0
+
+- GPU models: the RTX 6000 family is offered: `RTXA6000` (NVIDIA-RTX-A6000), `RTX6000Ada`
+  (NVIDIA-RTX-6000-Ada-Generation) and `RTXPRO6000` (NVIDIA-RTX-PRO-6000-Blackwell-*, min CUDA 12.8).
+
 ## v0.16.0
 
 - CV-1, cluster view: `ClusterResources` (`NodeResources`, `ResourceTotals`: CPU, memory and GPU
