@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v0.16.0
+
+- CV-1, cluster view: `ClusterResources` (`NodeResources`, `ResourceTotals`: CPU, memory and GPU
+  capacity, allocatable, requested and optional metrics usage), `ClusterPod`, `ClusterPodList`
+  (namespaces, pods, `truncated`) and `MaxClusterPods` (2000), for
+  `GET /api/v1/clusters/{id}/resources` and `/workloads`.
+
 ## v0.15.0
 
 - P2-8, pod access (spec 13 §10.5): `SystemStatus.Pods` (`PodsStatus{LinksEnabled, LinksBaseURL,
