@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v0.18.0
+
+- TOL-1: `ClusterPodSettings.Tolerations` (`[]PodToleration{Key, Operator, Value, Effect,
+  TolerationSeconds}`), validated: at most `MaxPodTolerations` (16); key required and a label key;
+  operator `Exists` or `Equal`; value only with `Equal` and a label value; effect `NoSchedule`,
+  `PreferNoSchedule`, `NoExecute` or empty; `tolerationSeconds` only with `NoExecute`, 0 to 2^31.
+  Constants `TolerationOpExists`, `TolerationOpEqual`, `TaintNoSchedule`, `TaintPreferNoSchedule`,
+  `TaintNoExecute`.
+
 ## v0.17.0
 
 - GPU models: the RTX 6000 family is offered: `RTXA6000` (NVIDIA-RTX-A6000), `RTX6000Ada`

@@ -393,6 +393,33 @@ type ClusterPodSettings struct {
 	HTTPProxy           string   `json:"httpProxy,omitempty"`
 	HTTPSProxy          string   `json:"httpsProxy,omitempty"`
 	NoProxy             string   `json:"noProxy,omitempty"`
+	// Tolerations are added to GPU pods and GPU inference endpoints on the
+	// cluster, after the fixed nvidia.com/gpu one: for nodes with other
+	// taints (TOL-1).
+	Tolerations []PodToleration `json:"tolerations,omitempty"`
+}
+
+// Operators and effects of a PodToleration (Kubernetes core/v1).
+const (
+	TolerationOpExists        = "Exists"
+	TolerationOpEqual         = "Equal"
+	TaintNoSchedule           = "NoSchedule"
+	TaintPreferNoSchedule     = "PreferNoSchedule"
+	TaintNoExecute            = "NoExecute"
+	MaxPodTolerations         = 16
+	maxLabelNameLen           = 63
+	maxLabelPrefixLen         = 253
+	maxTolerationSecondsValue = 1 << 31 // about 68 years
+)
+
+// PodToleration is a Kubernetes toleration. Key is required: the hub never
+// tolerates every taint.
+type PodToleration struct {
+	Key               string `json:"key"`
+	Operator          string `json:"operator"`                    // Exists or Equal
+	Value             string `json:"value,omitempty"`             // only with Equal
+	Effect            string `json:"effect,omitempty"`            // NoSchedule, PreferNoSchedule, NoExecute; "" = every effect
+	TolerationSeconds *int64 `json:"tolerationSeconds,omitempty"` // only with NoExecute
 }
 
 // ---------- Pod events (spec 13 §5.5) ----------

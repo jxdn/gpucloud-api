@@ -244,6 +244,35 @@ func TestClusterPodSettingsValidate(t *testing.T) {
 		{"proxy too long", ClusterPodSettings{HTTPProxy: "http://p.example/" + strings.Repeat("a", MaxProxyURLLen)}, []string{"httpProxy"}},
 		{"noProxy space", ClusterPodSettings{NoProxy: "localhost, .svc"}, []string{"noProxy"}},
 		{"noProxy too long", ClusterPodSettings{NoProxy: strings.Repeat("a", MaxNoProxyLen+1)}, []string{"noProxy"}},
+
+		// Tolerations (TOL-1).
+		{"tolerations ok", ClusterPodSettings{Tolerations: []PodToleration{
+			{Key: "borealis.ai/agent", Operator: "Equal", Value: "true", Effect: "NoSchedule"},
+			{Key: "dedicated", Operator: "Exists"},
+			{Key: "node.kubernetes.io/unreachable", Operator: "Exists", Effect: "NoExecute", TolerationSeconds: ptr(int64(300))},
+			{Key: "Example.COM_x", Operator: "Equal", Effect: "PreferNoSchedule"},
+			{Key: strings.Repeat("a", 253) + "/" + strings.Repeat("b", 63), Operator: "Equal", Value: strings.Repeat("v", 63)},
+		}}, nil},
+		{"too many tolerations", ClusterPodSettings{Tolerations: make([]PodToleration, MaxPodTolerations+1)}, []string{"tolerations"}},
+		{"toleration without key", ClusterPodSettings{Tolerations: []PodToleration{
+			{Key: "a", Operator: "Exists"}, {Key: "b", Operator: "Exists"}, {Operator: "Exists"},
+		}}, []string{"tolerations[2].key"}},
+		{"toleration bad keys", ClusterPodSettings{Tolerations: []PodToleration{
+			{Key: "/x", Operator: "Exists"}, {Key: "a b", Operator: "Exists"}, {Key: "Bad_Prefix/x", Operator: "Exists"},
+			{Key: "x/", Operator: "Exists"}, {Key: strings.Repeat("b", 64), Operator: "Exists"}, {Key: "a/b/c", Operator: "Exists"},
+		}}, []string{"tolerations[0].key", "tolerations[1].key", "tolerations[2].key", "tolerations[3].key", "tolerations[4].key", "tolerations[5].key"}},
+		{"toleration operator", ClusterPodSettings{Tolerations: []PodToleration{{Key: "a"}, {Key: "a", Operator: "exists"}}},
+			[]string{"tolerations[0].operator", "tolerations[1].operator"}},
+		{"toleration value with Exists", ClusterPodSettings{Tolerations: []PodToleration{{Key: "a", Operator: "Exists", Value: "x"}}}, []string{"tolerations[0].value"}},
+		{"toleration bad values", ClusterPodSettings{Tolerations: []PodToleration{
+			{Key: "a", Operator: "Equal", Value: "a b"}, {Key: "a", Operator: "Equal", Value: strings.Repeat("v", 64)}, {Key: "a", Operator: "Equal", Value: "-x"},
+		}}, []string{"tolerations[0].value", "tolerations[1].value", "tolerations[2].value"}},
+		{"toleration effect", ClusterPodSettings{Tolerations: []PodToleration{{Key: "a", Operator: "Exists", Effect: "noschedule"}}}, []string{"tolerations[0].effect"}},
+		{"toleration seconds", ClusterPodSettings{Tolerations: []PodToleration{
+			{Key: "a", Operator: "Exists", Effect: "NoSchedule", TolerationSeconds: ptr(int64(60))},
+			{Key: "a", Operator: "Exists", TolerationSeconds: ptr(int64(60))},
+			{Key: "a", Operator: "Exists", Effect: "NoExecute", TolerationSeconds: ptr(int64(-1))},
+		}}, []string{"tolerations[0].tolerationSeconds", "tolerations[1].tolerationSeconds", "tolerations[2].tolerationSeconds"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -406,3 +435,5 @@ func TestReportablePodPhase(t *testing.T) {
 		}
 	}
 }
+
+func ptr[T any](v T) *T { return &v }

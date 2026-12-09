@@ -218,7 +218,60 @@ func (s ClusterPodSettings) Validate() error {
 	if len(s.NoProxy) > MaxNoProxyLen || strings.ContainsFunc(s.NoProxy, isSpaceOrControl) {
 		v.add("noProxy", "at most %d characters, comma-separated, without spaces", MaxNoProxyLen)
 	}
+	validateTolerations(&v, s.Tolerations)
 	return v.result()
+}
+
+// labelNameRe is the name part of a label key, and a non-empty label value.
+var labelNameRe = regexp.MustCompile(`^[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$`)
+
+// validLabelKey reports whether s is a Kubernetes qualified name, like a
+// label key: [DNS subdomain prefix "/"] name of at most 63 characters.
+func validLabelKey(s string) bool {
+	prefix, name, hasPrefix := strings.Cut(s, "/")
+	if !hasPrefix {
+		name = s
+	} else if prefix == "" || len(prefix) > maxLabelPrefixLen || !dnsSubdomainRe.MatchString(prefix) {
+		return false
+	}
+	return len(name) <= maxLabelNameLen && labelNameRe.MatchString(name)
+}
+
+func validateTolerations(v *ValidationError, ts []PodToleration) {
+	if len(ts) > MaxPodTolerations {
+		v.add("tolerations", "at most %d entries", MaxPodTolerations)
+		return
+	}
+	for i, t := range ts {
+		f := func(name string) string { return fmt.Sprintf("tolerations[%d].%s", i, name) }
+		if !validLabelKey(t.Key) {
+			v.add(f("key"), "required: a taint key like example.com/dedicated (a label key)")
+		}
+		switch t.Operator {
+		case TolerationOpExists:
+			if t.Value != "" {
+				v.add(f("value"), "must be empty with operator Exists")
+			}
+		case TolerationOpEqual:
+			if len(t.Value) > maxLabelNameLen || (t.Value != "" && !labelNameRe.MatchString(t.Value)) {
+				v.add(f("value"), "must be a label value: at most 63 letters, digits, '-', '_' or '.', starting and ending with a letter or digit")
+			}
+		default:
+			v.add(f("operator"), "must be Exists or Equal")
+		}
+		switch t.Effect {
+		case "", TaintNoSchedule, TaintPreferNoSchedule, TaintNoExecute:
+		default:
+			v.add(f("effect"), "must be NoSchedule, PreferNoSchedule, NoExecute or empty (every effect)")
+		}
+		if t.TolerationSeconds != nil {
+			if t.Effect != TaintNoExecute {
+				v.add(f("tolerationSeconds"), "only with effect NoExecute")
+			} else if *t.TolerationSeconds < 0 || *t.TolerationSeconds > maxTolerationSecondsValue {
+				v.add(f("tolerationSeconds"), "must be between 0 and %d", int64(maxTolerationSecondsValue))
+			}
+		}
+	}
 }
 
 func validateProxyURL(v *ValidationError, field, s string) {
